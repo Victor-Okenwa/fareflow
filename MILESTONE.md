@@ -11,8 +11,8 @@
 | Category | Priority | Focus | Status |
 |---|---|---|---|
 | **Category 1 — Core Platform Foundation & Data Layer** | `P0` | `src/` structure, Brand/UI, Drizzle SQLite/Turso DB, Demo Seed, Docs | ✅ Completed |
-| **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ⏳ Next Up |
-| **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Auth, `activeRole` switcher, Passenger / Driver / Station shells | ⏳ Pending |
+| **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ✅ Completed (`M2.1`–`M2.3`; `M2.4` optional) |
+| **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Auth, `activeRole` switcher, Passenger / Driver / Station shells | ⏳ Next Up |
 | **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ⏳ Pending |
 | **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, Wokwi ESP32 circuit/firmware, bridge & tests | ⏳ Pending |
 | **Category 6 — Testing, Deployment & Hackathon Submission** | `P0`/`P1` Gate | End-to-end invariants, Vercel + Turso deploy, demo video & docs | ⏳ Pending |
@@ -59,21 +59,21 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 ## Category 2 — Fiber Network Payment Rail & Server Verification (`P0`)
 
 ### M2.1 Fiber Documentation Audit & Local Node Readiness
-- [ ] Study official Fiber Network documentation (`https://www.fiber.world/docs`) covering RPC API, payments, invoices, channels, routing, liquidity, and auth.
-- [ ] Verify local Fiber node(s) RPC URL(s), authentication configuration, open payment channels, and funded asset(s) (`CKB` and/or supported UDTs).
-- [ ] Document required environment variables in `.env.example` (e.g. `FIBER_RPC_URL`, optional payer/payee node URLs, RPC bearer token if enabled).
+- [x] Study official Fiber Network documentation (`https://www.fiber.world/docs`) covering RPC API, payments, invoices, channels, routing, liquidity, and auth.
+- [x] Verify local Fiber node(s) RPC URL(s), authentication configuration, open payment channels, and funded asset(s) (`CKB` and/or supported UDTs).
+- [x] Document required environment variables in `.env.example` (e.g. `FIBER_RPC_URL`, optional payer/payee node URLs, RPC bearer token if enabled).
 - **Done Criteria:** Local Fiber node responds to live JSON-RPC `node_info` / channel queries from a server script without errors.
 
 ### M2.2 Server-Only Fiber RPC Client (`src/lib/fiber/`)
-- [ ] Create typed JSON-RPC client (`src/lib/fiber/client.ts`) strictly on the server (never expose node URLs or auth tokens to `NEXT_PUBLIC_*` or client components).
-- [ ] Implement core operations verified against Fiber RPC docs: node/channel health check, invoice creation, payment initiation, and payment status / preimage lookup.
-- [ ] Handle network timeouts, insufficient liquidity, route failures, and expired invoices cleanly with structured errors.
+- [x] Create typed JSON-RPC client (`src/lib/fiber/client.ts`) strictly on the server (never expose node URLs or auth tokens to `NEXT_PUBLIC_*` or client components).
+- [x] Implement core operations verified against Fiber RPC docs: node/channel health check, invoice creation, payment initiation, and payment status / preimage lookup.
+- [x] Handle network timeouts, insufficient liquidity, route failures, and expired invoices cleanly with structured errors.
 - **Done Criteria:** Automated server verification script creates a real invoice, pays it via Fiber, and confirms settled status + preimage.
 
 ### M2.3 Payment Orchestration & Idempotency (`src/features/payments/`)
-- [ ] Implement server-side payment lifecycle (`pending` → `processing` → `succeeded` | `failed` | `expired`) backed by `transactions.idempotencyKey`.
-- [ ] Enforce invariant: `verifiedAt` and `status = "succeeded"` are written **only** after backend Fiber RPC confirmation.
-- [ ] Prevent duplicate payment execution when users double-tap or retry with the same `idempotencyKey`.
+- [x] Implement server-side payment lifecycle (`pending` → `processing` → `succeeded` | `failed` | `expired`) backed by `transactions.idempotencyKey`.
+- [x] Enforce invariant: `verifiedAt` and `status = "succeeded"` are written **only** after backend Fiber RPC confirmation.
+- [x] Prevent duplicate payment execution when users double-tap or retry with the same `idempotencyKey`.
 - **Done Criteria:** Repeat submissions with the same `idempotencyKey` return the existing transaction without initiating a second Fiber payment.
 
 ### M2.4 Optional Nervos CKB L1 Verification Anchor (`src/lib/nervos/`)

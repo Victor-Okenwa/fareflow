@@ -1,0 +1,396 @@
+import { eq } from "drizzle-orm";
+import { db as defaultDb, transactions } from "@/lib/db";
+import {
+  decimalToHexQuantity,
+  FiberServiceError,
+  getPayeeFiberClient,
+  getPayerFiberClient,
+  inferCurrencyFromChainHash,
+  normalizeHash256,
+  type CkbScript,
+  type FiberNodeInfo,
+  type FiberPaymentResult,
+  type GetInvoiceResult,
+} from "@/lib/fiber";
+import type {
+  CreatePaymentInvoiceInput,
+  CreatePaymentInvoiceResult,
+  ExecuteManagedPaymentResult,
+  PaymentOrchestratorDeps,
+  TransactionRecord,
+} from "./types";
+
+const POSITIVE_INT_REGEX = /^\d+$/;
+
+function resolveDeps(deps?: PaymentOrchestratorDeps) {
+  return {
+    db: deps?.db ?? defaultDb,
+    payeeClient: deps?.payeeClient ?? getPayeeFiberClient(),
+    payerClient: deps?.payerClient ?? getPayerFiberClient(),
+    pollAttempts: deps?.pollAttempts ?? 5,
+    pollDelayMs: deps?.pollDelayMs ?? 300,
+  };
+}
+
+function assertValidPaymentInput(input: CreatePaymentInvoiceInput): void {
+  if (!input.idempotencyKey.trim()) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      "idempotencyKey is required",
+      "Invalid payment request reference."
+    );
+  }
+  const trimmedAmount = input.amount.trim();
+  if (!POSITIVE_INT_REGEX.test(trimmedAmount) || BigInt(trimmedAmount) <= 0n) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Payment amount must be a positive integer string, got "${input.amount}"`,
+      "Payment amount must be greater than zero."
+    );
+  }
+}
+
+export function resolveAssetUdtScript(
+  asset: string,
+  nodeInfo: FiberNodeInfo
+): CkbScript | undefined {
+  const normalized = asset.trim().toUpperCase();
+  if (!normalized || normalized === "CKB") {
+    return undefined;
+  }
+
+  const match = nodeInfo.udt_cfg_infos.find(
+    (udt) => udt.name.trim().toUpperCase() === normalized
+  );
+  if (!match) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Asset "${asset}" is not configured on this Fiber node`,
+      `Unsupported payment asset (${asset}).`
+    );
+  }
+
+  return match.script;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const msg = error.message.toLowerCase();
+  return msg.includes("unique") || msg.includes("constraint");
+}
+
+function delay(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function createPaymentInvoice(
+  input: CreatePaymentInvoiceInput,
+  deps?: PaymentOrchestratorDeps
+): Promise<CreatePaymentInvoiceResult> {
+  assertValidPaymentInput(input);
+  const { db, payeeClient } = resolveDeps(deps);
+  const idempotencyKey = input.idempotencyKey.trim();
+  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+
+  const existing = await db.query.transactions.findFirst({
+    where: eq(transactions.idempotencyKey, idempotencyKey),
+  });
+
+  if (existing) {
+    if (existing.status === "pending" || existing.status === "processing") {
+      const synced = await verifyTransactionWithFiber(existing.id, deps);
+      return { transaction: synced, created: false };
+    }
+    return { transaction: existing, created: false };
+  }
+
+  const nodeInfo = await payeeClient.nodeInfo();
+  const currency = inferCurrencyFromChainHash(nodeInfo.chain_hash);
+  const udtTypeScript = resolveAssetUdtScript(asset, nodeInfo);
+
+  const invoiceResult = await payeeClient.newInvoice({
+    amount: decimalToHexQuantity(input.amount.trim()),
+    currency,
+    description: input.description ?? `FareFlow ${input.purpose}`,
+    expiry: decimalToHexQuantity(BigInt(input.expirySeconds ?? 900)),
+    ...(udtTypeScript ? { udt_type_script: udtTypeScript } : {}),
+  });
+
+  const paymentHash = normalizeHash256(
+    invoiceResult.invoice.data.payment_hash
+  );
+  const now = new Date();
+
+  try {
+    const [inserted] = await db
+      .insert(transactions)
+      .values({
+        idempotencyKey,
+        payerUserId: input.payerUserId,
+        recipientUserId: input.recipientUserId ?? null,
+        purpose: input.purpose,
+        destinationType: input.destinationType,
+        vehicleId: input.vehicleId ?? null,
+        stationId: input.stationId ?? null,
+        pumpId: input.pumpId ?? null,
+        amount: input.amount.trim(),
+        asset,
+        status: "pending",
+        fiberPaymentHash: paymentHash,
+        fiberInvoice: invoiceResult.invoice_address,
+        fiberPreimage: null,
+        failureReason: null,
+        verifiedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+
+    return { transaction: inserted, created: true };
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      const raced = await db.query.transactions.findFirst({
+        where: eq(transactions.idempotencyKey, idempotencyKey),
+      });
+      if (raced) {
+        return { transaction: raced, created: false };
+      }
+    }
+    throw error;
+  }
+}
+
+export async function verifyTransactionWithFiber(
+  transactionId: string,
+  deps?: PaymentOrchestratorDeps
+): Promise<TransactionRecord> {
+  const { db, payeeClient, payerClient } = resolveDeps(deps);
+
+  const tx = await db.query.transactions.findFirst({
+    where: eq(transactions.id, transactionId),
+  });
+
+  if (!tx) {
+    throw new FiberServiceError(
+      "PAYMENT_NOT_FOUND",
+      `Transaction "${transactionId}" not found`,
+      "Transaction record was not found."
+    );
+  }
+
+  // Never downgrade an already verified settlement
+  if (tx.status === "succeeded" && tx.verifiedAt !== null) {
+    return tx;
+  }
+
+  if (!tx.fiberPaymentHash) {
+    return tx;
+  }
+
+  let payment: FiberPaymentResult | null = null;
+  try {
+    payment = await payerClient.getPayment(tx.fiberPaymentHash);
+  } catch (error) {
+    if (
+      !(error instanceof FiberServiceError) ||
+      error.code !== "PAYMENT_NOT_FOUND"
+    ) {
+      throw error;
+    }
+  }
+
+  let invoice: GetInvoiceResult | null = null;
+  try {
+    invoice = await payeeClient.getInvoice(tx.fiberPaymentHash);
+  } catch (error) {
+    if (
+      !(error instanceof FiberServiceError) ||
+      error.code !== "INVOICE_NOT_FOUND"
+    ) {
+      throw error;
+    }
+  }
+
+  const now = new Date();
+  const isPaidByPayment =
+    payment?.status === "Success" && Boolean(payment.payment_preimage);
+  const isPaidByInvoice = invoice?.status === "Paid";
+
+  if (isPaidByPayment || isPaidByInvoice) {
+    const [updated] = await db
+      .update(transactions)
+      .set({
+        status: "succeeded",
+        fiberPreimage: payment?.payment_preimage ?? tx.fiberPreimage,
+        failureReason: null,
+        verifiedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+
+    return updated;
+  }
+
+  if (payment?.status === "Failed") {
+    const [updated] = await db
+      .update(transactions)
+      .set({
+        status: "failed",
+        failureReason:
+          payment.failed_error ?? "Payment failed during Fiber routing.",
+        verifiedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+
+    return updated;
+  }
+
+  if (invoice?.status === "Expired" || invoice?.status === "Cancelled") {
+    const [updated] = await db
+      .update(transactions)
+      .set({
+        status: "expired",
+        failureReason:
+          invoice.status === "Cancelled"
+            ? "Payment request was cancelled."
+            : "Payment request expired before settlement.",
+        verifiedAt: null,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+
+    return updated;
+  }
+
+  return tx;
+}
+
+export async function executeManagedPayment(
+  input: CreatePaymentInvoiceInput,
+  deps?: PaymentOrchestratorDeps
+): Promise<ExecuteManagedPaymentResult> {
+  assertValidPaymentInput(input);
+  const { db, payeeClient, payerClient, pollAttempts, pollDelayMs } =
+    resolveDeps(deps);
+  const idempotencyKey = input.idempotencyKey.trim();
+
+  const existing = await db.query.transactions.findFirst({
+    where: eq(transactions.idempotencyKey, idempotencyKey),
+  });
+
+  if (existing) {
+    if (
+      existing.status === "succeeded" ||
+      existing.status === "failed" ||
+      existing.status === "expired"
+    ) {
+      return { transaction: existing, wasDuplicate: true };
+    }
+    if (existing.status === "processing" && existing.fiberPaymentHash) {
+      const synced = await verifyTransactionWithFiber(existing.id, deps);
+      return { transaction: synced, wasDuplicate: true };
+    }
+  }
+
+  const { transaction: createdOrExisting } = await createPaymentInvoice(
+    input,
+    deps
+  );
+
+  if (
+    createdOrExisting.status === "succeeded" ||
+    createdOrExisting.status === "failed" ||
+    createdOrExisting.status === "expired"
+  ) {
+    return { transaction: createdOrExisting, wasDuplicate: true };
+  }
+
+  if (!createdOrExisting.fiberInvoice) {
+    throw new FiberServiceError(
+      "RPC_ERROR",
+      `Transaction "${createdOrExisting.id}" missing fiberInvoice`,
+      "Unable to start payment without an active invoice."
+    );
+  }
+
+  const now = new Date();
+  const [processingTx] = await db
+    .update(transactions)
+    .set({
+      status: "processing",
+      updatedAt: now,
+    })
+    .where(eq(transactions.id, createdOrExisting.id))
+    .returning();
+
+  let tx = processingTx;
+
+  try {
+    const [payeeInfo, payerInfo] = await Promise.all([
+      payeeClient.nodeInfo(),
+      payerClient.nodeInfo(),
+    ]);
+
+    const sendResult = await payerClient.sendPayment({
+      invoice: tx.fiberInvoice!,
+      allow_self_payment:
+        payerInfo.pubkey === payeeInfo.pubkey ? true : undefined,
+    });
+
+    if (sendResult.status === "Failed") {
+      const [failedTx] = await db
+        .update(transactions)
+        .set({
+          status: "failed",
+          failureReason:
+            sendResult.failed_error ?? "Payment failed during Fiber routing.",
+          verifiedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(transactions.id, tx.id))
+        .returning();
+
+      return { transaction: failedTx, wasDuplicate: false };
+    }
+
+    for (let attempt = 0; attempt < pollAttempts; attempt++) {
+      tx = await verifyTransactionWithFiber(tx.id, deps);
+      if (tx.status !== "processing") {
+        break;
+      }
+      if (attempt < pollAttempts - 1) {
+        await delay(pollDelayMs);
+      }
+    }
+
+    return { transaction: tx, wasDuplicate: false };
+  } catch (error) {
+    const fiberError =
+      error instanceof FiberServiceError
+        ? error
+        : new FiberServiceError(
+            "RPC_ERROR",
+            error instanceof Error ? error.message : String(error),
+            "Payment could not be completed. Please try again.",
+            { cause: error }
+          );
+
+    const [failedTx] = await db
+      .update(transactions)
+      .set({
+        status: "failed",
+        failureReason: fiberError.userMessage,
+        verifiedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+
+    return { transaction: failedTx, wasDuplicate: false, error: fiberError };
+  }
+}
