@@ -86,6 +86,7 @@ Single Next.js repository using the **App Router** (NO monorepo, NO TurboRepo, N
 
 ## 4. Development Priorities & Local Environment Gotchas
 
+- **Milestone Tracking (`MILESTONE.md`):** Always use `MILESTONE.md` as the single source of truth to track where we are, decide what comes next, and check off (`[x]`) items as milestones are completed.
 - **Priorities:** **P0** (Auth/multi-role sessions, `src/lib/fiber/` real RPC integration, verified Passenger → Driver flow) → **P1** (Simulated BLE & Wokwi beacon, Driver → Station QR fuel flow, station dashboard & partial refunds) → **P2** (Fleet, advanced reports, subscriptions).
 - **DB Commands:** `bun run db:generate`, `bun run db:migrate`, `bun run db:push`, `bun run db:studio`, `bun run db:seed` (4 demo users: Tunde, multi-role Emeka + Keke `LAG-482-KK` / `KK-42` + `BLE-KEKE-042`, Amina & Chidi at **FareFlow Demo Station — Yaba** with `FF-YABA-P1`, `FF-YABA-P2`, `BLE-STN-YABA-01`).
 - **Non-login shell PATH:** Always prepend `export VOLTA_HOME="$HOME/.volta" && export PATH="$HOME/.local/bin:$VOLTA_HOME/bin:$HOME/.nvm/versions/node/v24.10.0/bin:$PATH"` when running `bun` or `next build` so `node` v24.10.0 is resolved (without `node` on `PATH`, Bun tries to run `next build` under its own runtime and fails on `app-page-turbo.runtime.prod.js`).

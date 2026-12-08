@@ -116,9 +116,11 @@ public/assets/brand/ # Brand SVG & visual assets
 
 ## 6. Milestone Tracker
 
-- [x] **M0 — Project & Design System Foundation:** `src/` migration, `Inter` font, Royal Blue `#2563EB` / Navy `#0F172A` theme tokens, `Tooltip` + `Sonner` (`top-right`, `5s`), `public/assets/brand/logo.svg`.
-- [x] **M1 — Database Foundation:** Drizzle ORM + `@libsql/client`, `drizzle.config.ts`, 11-table P0/P1 schema, `0000_lying_korvac.sql`, idempotent demo seed, verified relational queries & production build.
-- [ ] **M2 — Local Fiber Network Integration (`src/lib/fiber/`):** Study Fiber docs, inspect local Fiber node setup, implement server-side invoice, payment, and verification service.
-- [ ] **M3 — Auth, Multi-Role Sessions & Passenger → Driver Flow (P0):** Role-aware login/switching, simulated BLE discovery, real Fiber fare payment + verified driver confirmation.
-- [ ] **M4 — Driver → Station, Pump QR, Refunds & Wokwi Beacon (P1):** QR pump lookup, flexible fuel lifecycle, role-enforced partial refunds, Wokwi ESP32 serial circuit/firmware.
-- [ ] **M5 — Hackathon Polish & Documentation (P2 / Submission):** Clear live-vs-simulated disclosure, technical breakdown, market/GTM docs, video demo prep.
+> For the detailed, category-by-category execution plan—including the dedicated **Wokwi hardware simulation & software-to-hardware test matrix**—see [MILESTONE.md](../MILESTONE.md).
+
+- [x] **Category 1 (M1.1–M1.3) — Platform Foundation, DB & Memory:** `src/` migration, Brand/UI tokens, Drizzle SQLite/Turso schema (`0000_lying_korvac.sql`), idempotent demo seed, `AGENTS.md`, `PROJECT_CONTEXT.md`, and `MILESTONE.md`.
+- [ ] **Category 2 — Fiber Network Payment Rail (`src/lib/fiber/`):** Local Fiber node RPC client, invoice/payment/verification service, and idempotency.
+- [ ] **Category 3 — Auth, Multi-Role Sessions & Role-Tailored UX:** Phone + password login, `activeRole` switching, and Passenger / Driver / Station mobile-first shells.
+- [ ] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** Passenger → Driver fare flow, Driver live alerts, Driver → Station QR fuel flow, and partial refunds.
+- [ ] **Category 5 — Discovery, Wokwi Hardware & Simulation Testing (`P1`):** Simulated BLE discovery, Wokwi ESP32 + OLED + Buzzer + LED circuit/firmware, software-to-Wokwi bridge, and S1–S6 test matrix.
+- [ ] **Category 6 — Testing, Deployment & Hackathon Submission:** End-to-end invariant checks, Turso + Vercel deploy, README breakdown, and demo video.
