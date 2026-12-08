@@ -37,3 +37,57 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# FareFlow — Persistent Project Memory & Engineering Rules
+
+> Full unabridged product brief, persona problem statements, schema catalog, and hackathon details live in `docs/PROJECT_CONTEXT.md`.
+
+## 1. Project Identity & Mission
+
+- **Name:** FareFlow — *"Movement made effortless."*
+- **Category:** Mobility Payments & Merchant Management (Web app / Fintech / Web3).
+- **Target Market:** Nigerian commercial transport ecosystem (Keke tricycles, buses, motor parks, filling stations) — solving cash shortages, delayed bank transfers, fake transfer screenshots, manual station reconciliation, and pump-to-payment mismatches.
+- **Core Rule:** Everyday users (passengers, Keke drivers, cashiers) must experience a familiar, fast mobile payment app with **zero exposed crypto/blockchain jargon** (`channel`, `preimage`, `HTLC`, etc.).
+- **Hackathon:** *Show Me the Use Case: Fiber Network Product Hackathon* (Nervos Community Catalyst, Dec 4–18, 2026, CKBoost). Functional demos required; clearly separate **live Fiber settlement** from **simulated BLE discovery** and **simulated Wokwi hardware**.
+
+## 2. User Experiences & Multi-Role Model
+
+FareFlow is **one unified Next.js application** with role-tailored, mobile-first interfaces — **NEVER** build one generic admin dashboard and adapt it for every role. A single user can hold multiple roles (e.g., `driver` + `passenger`) and switch `activeRole` in their session.
+
+- **Roles (`USER_ROLES`):** `passenger`, `driver`, `station_cashier`, `station_manager` (plus future P2 `fleet`).
+- **Flow 1 — Passenger → Driver (`P0`):**
+  1. Passenger discovers nearby registered vehicles (simulated BLE beacon + visual `displayCode` e.g. `KK-42` + plate number to prevent mis-selection).
+  2. Passenger confirms fare and initiates a **real Fiber payment**.
+  3. Backend executes/verifies via Fiber node RPC before marking `succeeded` (never trust frontend payment status).
+  4. Driver receives trusted visual + audible confirmation (and simulated Wokwi beacon alert).
+- **Flow 2 — Driver → Filling Station (`P1`):**
+  1. Driver discovers participating station and identifies the exact pump via its unique QR code (e.g. `FF-YABA-P1`).
+  2. Flexible `fuel_transactions` lifecycle (`initiated` → `dispensing` → `dispensed` → `paid` → `reconciled` | `cancelled`) — supports payment **before, during, or after** dispensing.
+  3. Backend verifies Fiber payment and records it on the station dashboard.
+- **Flow 3 — Station Refunds (`P1`):**
+  - Fiber payments cannot be assumed reversible in-place — implement refunds as a **separate return-payment flow** referencing `originalTransactionId` and `refundTransactionId`.
+  - Enforce `station_cashier` / `station_manager` permissions, require a `reason`, support multiple partial refunds, and enforce on the backend with `BigInt`:
+    `Remaining refundable = Original payment amount − Sum(previous non-failed refunds)`.
+
+## 3. Architecture Layers (`src/`)
+
+Single Next.js repository using the **App Router** (NO monorepo, NO TurboRepo, NO pnpm, NO microservices).
+
+| Layer | Location | Key Decisions & Current State |
+|---|---|---|
+| **Runtime & Tooling** | Root | Next.js `16.5.0`, React `19.3.1`, TypeScript 5, **Bun `1.3.2`**, Tailwind CSS `4.3.3`, `shadcn/ui` (`base-mira`, `@base-ui/react`, `@hugeicons/react`). `next.config.ts` has `cacheComponents: true`, `partialPrefetching: true`, `serverExternalPackages: ["@libsql/client"]`. |
+| **Layer 1: App & Routing** | `src/app/` | Route groups `(auth)`, `(passenger)`, `(driver)`, `(business)`, `(fleet)` and `api/`. Keep business logic out of presentation components. |
+| **Layer 2: UI, Brand & Theme** | `src/components/`, `src/app/globals.css`, `public/assets/brand/` | **Completed.** `Inter` (`--font-sans`) + `Geist_Mono` (`--font-mono`). `globals.css`: `--primary` = Royal Blue `#2563eb` (`#ffffff` fg), `--secondary` = Navy `#0f172a` (`#ffffff` fg); keep Tailwind's `teal` (`#14B8A6`), `slate` (`#F1F5F9`), `white` intact. `src/components/providers.tsx` wraps `ThemeProvider` (`light`), `TooltipProvider`, and Sonner `<Toaster position="top-right" duration={5000} />`. Logo SVG at `public/assets/brand/logo.svg` (`/assets/brand/logo.svg`). |
+| **Layer 3: Domain Features** | `src/features/` | Introduce incrementally as needed: `authentication`, `users`, `vehicles`, `discovery`, `payments`, `transactions`, `stations`, `pumps`, `refunds`, `devices`, `fleet`. |
+| **Layer 4: Database Foundation** | `src/lib/db/`, `drizzle/` | **Completed.** Drizzle ORM `0.45.4` + `@libsql/client` `0.18.0` (`file:./local.db` locally, `libsql://...` + `DATABASE_AUTH_TOKEN` for Turso on Vercel). **Do NOT add `import "server-only"`** in `src/lib/db/index.ts` (breaks standalone `bun run db:migrate` / `db:seed`). Store all monetary amounts as `text` smallest-unit integer strings (e.g. CKB shannons `"10000000000"`) for exact `BigInt` math. 11 tables in `src/lib/db/schema/{users,stations,vehicles,transactions,relations,index}.ts`; `fleets` & `fleet_vehicles` deferred to P2. |
+| **Layer 5: Fiber Network Service** | `src/lib/fiber/` | **Next up.** Local Fiber node runs locally. Study `https://www.fiber.world/docs` before implementing; never invent RPC methods. Keep node credentials & RPC calls strictly server-side. Handle `pending`, `processing`, `succeeded`, `failed`, `expired` states with idempotency keys. |
+| **Layer 6: Nervos CKB** | `src/lib/nervos/` | Use L1 CKB only where genuinely beneficial (verifiable registrations/ownership/anchors), never for routine dashboard CRUD. |
+| **Layer 7: Discovery & Hardware** | `src/features/discovery/`, `src/features/devices/`, Wokwi | BLE is for local discovery/confirmation only — **never** offline settlement. Wokwi simulates `ESP32 + OLED + Buzzer + LED` via serial commands (`is_simulated = true` in `devices`). |
+
+## 4. Development Priorities & Local Environment Gotchas
+
+- **Priorities:** **P0** (Auth/multi-role sessions, `src/lib/fiber/` real RPC integration, verified Passenger → Driver flow) → **P1** (Simulated BLE & Wokwi beacon, Driver → Station QR fuel flow, station dashboard & partial refunds) → **P2** (Fleet, advanced reports, subscriptions).
+- **DB Commands:** `bun run db:generate`, `bun run db:migrate`, `bun run db:push`, `bun run db:studio`, `bun run db:seed` (4 demo users: Tunde, multi-role Emeka + Keke `LAG-482-KK` / `KK-42` + `BLE-KEKE-042`, Amina & Chidi at **FareFlow Demo Station — Yaba** with `FF-YABA-P1`, `FF-YABA-P2`, `BLE-STN-YABA-01`).
+- **Non-login shell PATH:** Always prepend `export VOLTA_HOME="$HOME/.volta" && export PATH="$HOME/.local/bin:$VOLTA_HOME/bin:$HOME/.nvm/versions/node/v24.10.0/bin:$PATH"` when running `bun` or `next build` so `node` v24.10.0 is resolved (without `node` on `PATH`, Bun tries to run `next build` under its own runtime and fails on `app-page-turbo.runtime.prod.js`).
+- **Package Installs:** Use `bun add --network-concurrency=2 <pkg>` sequentially for large binary packages to avoid tarball truncation.
+- **Typecheck Order:** After `rm -rf .next`, run `bun run build` (or `bunx next typegen`) before `bunx tsc --noEmit` so `.next/types` (`LayoutProps`, etc.) exists.

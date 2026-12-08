@@ -1,0 +1,124 @@
+# FareFlow — Project Context, Architecture & Status Reference
+
+> **Tagline:** Movement made effortless.
+> **Category:** Mobility Payments & Merchant Management (Web application / Fintech / Web3)
+> **Hackathon:** *Show Me the Use Case: Fiber Network Product Hackathon* (Nervos Community Catalyst, Dec 4–18, 2026, CKBoost)
+
+---
+
+## 1. Problem & Product Mission
+
+FareFlow connects **passengers**, **commercial drivers** (Keke tricycles, buses, taxis, shuttles), **filling stations**, and (in P2) **fleet operators** in the Nigerian transportation ecosystem through fast, verifiable digital payments powered by **Fiber Network** and **Nervos CKB**.
+
+### Real-World Problems Addressed
+- **Passengers:** Insufficient physical cash, opaque fares, drivers refusing bank transfers, slow/unreliable payment confirmation.
+- **Drivers:** Delayed bank transfer alerts, fake transfer screenshots, manual payment verification overhead, disorganized earnings records, friction paying for fuel.
+- **Filling Stations:** Payment verification bottlenecks, manual reconciliation, difficulty tying payments to specific fuel pumps, overpayments/dispensing discrepancies, poor refund audit trails.
+- **Transport Operators (P2):** Lack of centralized multi-vehicle/driver collection tracking and daily/periodic earnings visibility.
+
+### UX & Product Principles
+- **Simplicity & Familiarity:** Feel like a modern everyday payment app—never expose raw blockchain/payment-channel jargon to passengers, drivers, or station attendants.
+- **Role-Tailored Interfaces:** Distinct mobile-first experiences for Passenger, Driver, and Station/Business—never a generic admin dashboard reused for all roles.
+- **Verifiable Trust:** Never display a successful payment state before the server verifies settlement with Fiber Network.
+- **Multi-Role Support:** One user account can hold multiple roles (e.g., Driver + Passenger) and switch `activeRole`.
+
+---
+
+## 2. Technology Stack & Repository Conventions
+
+| Area | Choice | Notes |
+|---|---|---|
+| Framework | Next.js `16.5.0` (App Router) | `cacheComponents: true`, `partialPrefetching: true`, `serverExternalPackages: ["@libsql/client"]` |
+| Language | TypeScript `^5` | Strict mode; `@/*` maps to `./src/*` |
+| Runtime / Package Mgr | Bun `1.3.2` + Node `v24.10.0` | Use Bun for scripts/installs (`--network-concurrency=2` for large binaries); keep Node in PATH for `next build` |
+| UI & Styling | Tailwind CSS `4.3.3`, `shadcn/ui` (`base-mira`), `@hugeicons/react`, `sonner` | `Inter` (`--font-sans`), `Geist_Mono` (`--font-mono`) |
+| Database | SQLite + Drizzle ORM `0.45.4` + `@libsql/client` `0.18.0` | Local `file:./local.db` in dev; Turso (`libsql://...`) on Vercel |
+| Payments & L1 | Fiber Network (`src/lib/fiber/`) + Nervos CKB (`src/lib/nervos/`) | Server-only RPC & credentials |
+| Hardware Simulation | Wokwi (ESP32 + OLED + Buzzer + LED) | Serial confirmation simulation (Wokwi does not emulate BLE) |
+| Hosting | Vercel | Single repository (no monorepo, no TurboRepo, no pnpm, no microservices) |
+
+### Brand & Theme (`src/app/globals.css`, `src/components/providers.tsx`, `public/assets/brand/`)
+- **Primary:** Royal Blue `#2563EB` (`--primary`, `--ring`, `--sidebar-primary`, `#ffffff` foreground)
+- **Secondary:** Navy `#0F172A` (`--secondary`, `#ffffff` foreground)
+- **Supporting Palette:** Teal `#14B8A6`, Light Slate `#F1F5F9`, White `#FFFFFF` (use Tailwind defaults)
+- **Logo:** `public/assets/brand/logo.svg` (served at `/assets/brand/logo.svg`)
+- **Global Providers:** `ThemeProvider` (default `light`), `TooltipProvider`, Sonner `<Toaster position="top-right" duration={5000} />`
+
+---
+
+## 3. Application Layers (`src/`)
+
+```text
+src/
+  app/
+    (auth)/          # Registration, login, multi-role onboarding/switching
+    (passenger)/     # Nearby vehicle discovery, fare confirmation, Fiber payment, receipts
+    (driver)/        # Live incoming fare confirmations, beacon view, earnings, fuel payments
+    (business)/      # Station dashboard, pumps & QR codes, reconciliation, refunds, permissions
+    (fleet)/         # [P2] Multi-vehicle & driver fleet management
+    api/             # Server route handlers (Fiber RPC orchestration, verification, webhooks/SSE)
+  components/
+    ui/              # shadcn/ui primitives (base-mira + Hugeicons + Tooltip + Sonner)
+    shared/          # Reusable domain UI without business logic
+    layout/          # Role-specific shells & navigation
+  features/          # Domain modules introduced incrementally as needed
+  lib/
+    db/              # [DONE] Drizzle client, schema/*, migrate.ts, seed.ts
+    fiber/           # [NEXT] Server-only Fiber RPC client, invoice/payment/verification service
+    nervos/          # [LATER] Selective CKB L1 verification/registration helpers
+    validation/      # Zod/server input schemas
+    utils/           # Shared utilities (including cn & smallest-unit BigInt formatting)
+drizzle/             # Generated SQL migrations (0000_lying_korvac.sql)
+public/assets/brand/ # Brand SVG & visual assets
+```
+
+---
+
+## 4. Database Foundation (`src/lib/db/`) — Completed
+
+- **Client (`src/lib/db/index.ts`):** `@libsql/client` singleton cached on `globalThis` in development; exports `db`, `client`, `Database`. Intentionally omits `import "server-only"` so Bun CLI scripts (`db:migrate`, `db:seed`) run cleanly.
+- **Precision Rule:** All monetary amounts are stored as `text` smallest-unit integer strings (e.g., `1 CKB = 100,000,000 shannons`; `"10000000000"` = `100 CKB`) and computed with `BigInt` on the server.
+- **11 Core Tables (`src/lib/db/schema/`):**
+  - `users.ts`: `users`, `user_roles` (`passenger`, `driver`, `station_cashier`, `station_manager`, optional `station_id`), `sessions` (`active_role`), `driver_profiles`
+  - `stations.ts`: `stations`, `pumps` (unique `qr_code`, `fuel_type`: `PMS | AGO | DPK`)
+  - `vehicles.ts`: `vehicles` (`vehicle_type`: `keke | bus | taxi | shuttle`, short `display_code` like `KK-42`), `devices` (`vehicle_beacon | station_beacon`, `is_simulated` boolean)
+  - `transactions.ts`:
+    - `transactions` (`idempotency_key`, `purpose`, `destination_type`, `status`: `pending | processing | succeeded | failed | expired`, `fiber_payment_hash`, `fiber_invoice`, `fiber_preimage`, `verified_at`)
+    - `fuel_transactions` (`lifecycle_status`: `initiated | dispensing | dispensed | paid | reconciled | cancelled` — supports paying before, during, or after fueling)
+    - `refunds` (`original_transaction_id`, `refund_transaction_id`, `initiated_by_user_id`, `approved_by_user_id`, `reason`, `status`)
+  - `relations.ts` & `index.ts`: Bidirectional Drizzle relations and barrel exports.
+- **Deferred (P2):** `fleets`, `fleet_vehicles`, `passenger_profiles`.
+
+### Demo Seed Personas (`bun run db:seed`, password: `fareflow-demo-2026`)
+| ID | Name | Phone | Roles | Assets / Scope |
+|---|---|---|---|---|
+| `demo-user-tunde` | Tunde Adeyemi | `+2348010000001` | `passenger` | Demo passenger |
+| `demo-user-emeka` | Emeka Okafor | `+2348010000002` | `driver`, `passenger` | Keke `LAG-482-KK` (`KK-42`, `Yaba → Oshodi`, `100 CKB`), simulated beacon `BLE-KEKE-042` |
+| `demo-user-amina` | Amina Bello | `+2348010000003` | `station_manager` | Owns **FareFlow Demo Station — Yaba** (`demo-station-yaba`), Pump 1 (`PMS`, `FF-YABA-P1`), Pump 2 (`AGO`, `FF-YABA-P2`), beacon `BLE-STN-YABA-01` |
+| `demo-user-chidi` | Chidi Nwosu | `+2348010000004` | `station_cashier` | Cashier scoped to `demo-station-yaba` |
+
+---
+
+## 5. Fiber, CKB, BLE & Hardware Rules
+
+1. **Fiber Network (`https://www.fiber.world/docs`):**
+   - Study RPC API (`new_invoice`, `send_payment`, `get_payment`, node/channel/liquidity RPCs) before writing `src/lib/fiber/`.
+   - Never expose node credentials or private keys to browser code.
+   - Never fabricate or mark a Fiber payment `succeeded` without server-side RPC verification.
+   - Support partial/full station refunds as separate return-payment transactions with strict `BigInt` remaining-balance enforcement.
+2. **BLE & Wokwi Simulation Boundaries:**
+   - BLE is strictly for nearby device discovery and local confirmation UX—it does **not** perform offline Fiber settlement.
+   - Always clearly label simulated BLE discovery and Wokwi ESP32 serial simulation (`isSimulated: true`) in UI and hackathon documentation.
+3. **Commercial Viability (Nigeria):**
+   - Fiber does not directly settle NGN; hackathon demos use supported Fiber assets (e.g., `CKB` / supported stablecoins) while documenting NGN liquidity/settlement partners and regulatory requirements for real-world rollout.
+
+---
+
+## 6. Milestone Tracker
+
+- [x] **M0 — Project & Design System Foundation:** `src/` migration, `Inter` font, Royal Blue `#2563EB` / Navy `#0F172A` theme tokens, `Tooltip` + `Sonner` (`top-right`, `5s`), `public/assets/brand/logo.svg`.
+- [x] **M1 — Database Foundation:** Drizzle ORM + `@libsql/client`, `drizzle.config.ts`, 11-table P0/P1 schema, `0000_lying_korvac.sql`, idempotent demo seed, verified relational queries & production build.
+- [ ] **M2 — Local Fiber Network Integration (`src/lib/fiber/`):** Study Fiber docs, inspect local Fiber node setup, implement server-side invoice, payment, and verification service.
+- [ ] **M3 — Auth, Multi-Role Sessions & Passenger → Driver Flow (P0):** Role-aware login/switching, simulated BLE discovery, real Fiber fare payment + verified driver confirmation.
+- [ ] **M4 — Driver → Station, Pump QR, Refunds & Wokwi Beacon (P1):** QR pump lookup, flexible fuel lifecycle, role-enforced partial refunds, Wokwi ESP32 serial circuit/firmware.
+- [ ] **M5 — Hackathon Polish & Documentation (P2 / Submission):** Clear live-vs-simulated disclosure, technical breakdown, market/GTM docs, video demo prep.
