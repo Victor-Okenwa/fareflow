@@ -13,7 +13,7 @@
 | **Category 1 — Core Platform Foundation & Data Layer** | `P0` | `src/` structure, Brand/UI, Drizzle SQLite/Turso DB, Demo Seed, Docs | ✅ Completed |
 | **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ✅ Completed (`M2.1`–`M2.3`; `M2.4` optional) |
 | **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Supabase Auth (Email + Google), `activeRole` switcher, Passenger / Driver / Station shells | ✅ Completed |
-| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ⏳ Next Up |
+| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | 🚧 In Progress (`M4.1`–`M4.2` ✅; `M4.3`–`M4.4` Next Up) |
 | **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, Wokwi ESP32 circuit/firmware, bridge & tests | ⏳ Pending |
 | **Category 6 — Testing, Deployment & Hackathon Submission** | `P0`/`P1` Gate | End-to-end invariants, Vercel + Turso deploy, demo video & docs | ⏳ Pending |
 | **Category 7 — Post-Hackathon Roadmap** | `P2` | Fleet management, subscriptions, physical BLE hardware, NGN rails | 🗓️ Deferred |
@@ -28,7 +28,7 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 |---|---|---|
 | **Fiber Payments (`src/lib/fiber/`)** | **Live / Real** | Server-side JSON-RPC calls to local/hosted Fiber node (`new_invoice`, `send_payment`, settlement & preimage verification). Never fabricated. |
 | **Database & Refund Invariants (`src/lib/db/`)** | **Live / Real** | SQLite (`local.db`) / Turso (`libsql://`), `BigInt` smallest-unit accounting, server-enforced remaining refundable cap. |
-| **BLE Discovery (`src/features/discovery/`)** | **Simulated (Disclosed)** | Simulates nearby vehicle (`BLE-KEKE-042`) & station (`BLE-STN-YABA-01`) beacons (`isSimulated: true`) with visual `displayCode` disambiguation. **Never** performs offline settlement. |
+| **BLE Discovery (`src/features/discovery/`)** | **Simulated (Disclosed)** | Simulates nearby vehicle (`BLE-KEKE-042`) & station (`BLE-STN-NHV-01`) beacons (`isSimulated: true`) with visual `displayCode` disambiguation. **Never** performs offline settlement. |
 | **Wokwi ESP32 Vehicle Beacon (`hardware/wokwi/`)** | **Simulated (Disclosed)** | Virtual ESP32 + SSD1306 OLED + Buzzer + LED in Wokwi triggered via serial confirmation payload only **after** backend Fiber RPC verification succeeds. |
 
 ---
@@ -45,7 +45,7 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 ### M1.2 Database Foundation (SQLite + Turso-Ready Drizzle ORM)
 - [x] Install `drizzle-orm`, `@libsql/client`, and `drizzle-kit`; configure `drizzle.config.ts` and `next.config.ts` (`serverExternalPackages: ["@libsql/client"]`).
 - [x] Implement 11-table P0/P1 modular schema under `src/lib/db/schema/` (`users`, `user_roles`, `sessions`, `driver_profiles`, `stations`, `pumps`, `vehicles`, `devices`, `transactions`, `fuel_transactions`, `refunds`) storing amounts as `text` smallest-unit integer strings for `BigInt` math.
-- [x] Generate migration `drizzle/0000_lying_korvac.sql`, run `db:migrate`, and implement idempotent demo seed (`src/lib/db/seed.ts`) with Tunde, multi-role Emeka + Keke `LAG-482-KK` (`KK-42`, `BLE-KEKE-042`), Amina, Chidi, and **FareFlow Demo Station — Yaba** (`FF-YABA-P1`, `FF-YABA-P2`, `BLE-STN-YABA-01`).
+- [x] Generate migration `drizzle/0000_lying_korvac.sql`, run `db:migrate`, and implement idempotent demo seed (`src/lib/db/seed.ts`) with Tunde, multi-role Emeka + Keke `ENU-482-KK` (`KK-42`, `BLE-KEKE-042`), Amina, Chidi, and **FareFlow Demo Station — New Haven** (`FF-NHV-P1`, `FF-NHV-P2`, `BLE-STN-NHV-01`).
 - **Done Criteria:** `db:generate`, `db:migrate`, double `db:seed`, and Drizzle relational queries verified with zero errors.
 
 ### M1.3 Persistent Project Memory & Documentation
@@ -101,22 +101,22 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 ## Category 4 — Core Mobility Payment Flows (`P0` → `P1`)
 
 ### M4.1 Passenger → Driver Fare Payment Flow (`P0`)
-- [ ] **Deliverables:** `src/app/(passenger)/`, `src/features/vehicles/`, `src/app/api/payments/`
-- [ ] Display nearby discovered vehicles with `displayCode` (e.g. `KK-42`), `plateNumber` (`LAG-482-KK`), route (`Yaba → Oshodi`), and fare.
-- [ ] Passenger confirms fare (editable or default fare) and initiates a real Fiber payment.
-- [ ] Show clear real-time status (`Pending` → `Confirming` → `Paid` / `Failed`) and generate a shareable/viewable payment receipt + history list.
+- [x] **Deliverables:** `src/app/(passenger)/`, `src/features/vehicles/`, `src/app/api/payments/`
+- [x] Display nearby discovered vehicles with `displayCode` (e.g. `KK-42`), `plateNumber` (`ENU-482-KK`), route (`Ogbete Main Market → New Haven`), and fare.
+- [x] Passenger confirms fare (editable or default fare) and initiates a real Fiber payment.
+- [x] Show clear real-time status (`Pending` → `Confirming` → `Paid` / `Failed`) and generate a shareable/viewable payment receipt + history list.
 - **Done Criteria:** Tunde pays Emeka end-to-end via real Fiber RPC; receipt and transaction history persist in SQLite/Turso.
 
 ### M4.2 Driver Live Payment Confirmation & Earnings (`P0`)
-- [ ] **Deliverables:** `src/app/(driver)/`, `src/features/transactions/`
-- [ ] Driver dashboard polls or subscribes via SSE to backend-verified incoming payments (`status === "succeeded"`).
-- [ ] Play audible chime (Web Audio API / sound alert) + show high-contrast visual confirmation card and Sonner toast on verified arrival.
-- [ ] Provide driver vehicle view, daily/total earnings breakdown, and transaction history.
+- [x] **Deliverables:** `src/app/(driver)/`, `src/features/transactions/`
+- [x] Driver dashboard polls or subscribes via SSE to backend-verified incoming payments (`status === "succeeded"`).
+- [x] Play audible chime (Web Audio API / sound alert) + show high-contrast visual confirmation card and Sonner toast on verified arrival.
+- [x] Provide driver vehicle view, daily/total earnings breakdown, and transaction history.
 - **Done Criteria:** Driver screen updates automatically with verified fare amount, passenger display name, and audible alert only after backend Fiber verification.
 
 ### M4.3 Driver → Filling Station & Pump QR Flow (`P1`)
 - [ ] **Deliverables:** `src/app/(driver)/fuel/`, `src/features/stations/`, `src/features/pumps/`
-- [ ] Allow driver to discover participating station (`FareFlow Demo Station — Yaba`) and identify the exact pump via QR scan or manual pump code (`FF-YABA-P1`, `FF-YABA-P2`).
+- [ ] Allow driver to discover participating station (`FareFlow Demo Station — New Haven`) and identify the exact pump via QR scan or manual pump code (`FF-NHV-P1`, `FF-NHV-P2`).
 - [ ] Support flexible `fuel_transactions` lifecycle (`initiated` → `dispensing` → `dispensed` → `paid` → `reconciled` | `cancelled`) so payment can happen **before, during, or after** fueling.
 - [ ] Execute real Fiber payment tied to `stationId`, `pumpId`, and `fuelTransactionId`.
 - **Done Criteria:** Driver completes a pump-linked fuel payment before or after dispensing and sees the fuel receipt in history.
@@ -158,8 +158,8 @@ sequenceDiagram
 ```
 
 ### M5.1 Simulated BLE Discovery Layer (`src/features/discovery/`)
-- [ ] Implement simulated proximity beacon scanner returning registered nearby devices (`BLE-KEKE-042` for Keke `KK-42`, `BLE-STN-YABA-01` for Yaba Station) from `devices` table (`isSimulated: true`).
-- [ ] Support simulating multiple nearby vehicles at a motor park so the UI tests `displayCode` (`KK-42`) + `plateNumber` (`LAG-482-KK`) disambiguation before payment.
+- [ ] Implement simulated proximity beacon scanner returning registered nearby devices (`BLE-KEKE-042` for Keke `KK-42`, `BLE-STN-NHV-01` for New Haven Station) from `devices` table (`isSimulated: true`).
+- [ ] Support simulating multiple nearby vehicles at a motor park so the UI tests `displayCode` (`KK-42`) + `plateNumber` (`ENU-482-KK`) disambiguation before payment.
 - [ ] Display an unmistakable **"Simulated BLE Discovery"** indicator in the UI and clearly note that BLE is discovery-only (settlement always runs through Fiber).
 - **Done Criteria:** Passenger can scan/select `KK-42` from simulated nearby beacons and avoid selecting an adjacent decoy vehicle.
 
@@ -189,7 +189,7 @@ Run and record results for all 6 end-to-end simulation scenarios before moving t
 - [ ] **S2 — Unverified / Failed Payment Guard:** Simulate a failed or pending Fiber payment → verify **no** `CONFIRM|` payload is generated and Driver/Wokwi beacon stays in standby (anti-fake-screenshot protection).
 - [ ] **S3 — Idempotency / Double-Tap Guard:** Re-submit the same `idempotencyKey` → verify only 1 Fiber payment and 1 beacon alert occur.
 - [ ] **S4 — Multi-Vehicle Proximity Disambiguation:** Display 2+ simulated Keke beacons in range → verify passenger must confirm `displayCode` + `plateNumber` before paying.
-- [ ] **S5 — Station Pump QR + Flexible Fuel Timing:** Scan/enter `FF-YABA-P1` (`Pump 1`), pay **before** dispensing and **after** dispensing in separate runs → verify both map to `fuel_transactions` and appear in Cashier/Manager dashboard.
+- [ ] **S5 — Station Pump QR + Flexible Fuel Timing:** Scan/enter `FF-NHV-P1` (`Pump 1`), pay **before** dispensing and **after** dispensing in separate runs → verify both map to `fuel_transactions` and appear in Cashier/Manager dashboard.
 - [ ] **S6 — Partial Refunds & Over-Refund Block:** Issue two partial refunds against a verified fuel payment → verify Fiber return payments succeed and a 3rd refund exceeding `Remaining refundable` is rejected on the server.
 
 ---

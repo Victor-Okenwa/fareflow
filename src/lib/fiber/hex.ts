@@ -128,3 +128,48 @@ export function formatSmallestUnit(decimalStr: string, decimals = 8): string {
 
   return `${whole.toString(10)}.${paddedFraction}`;
 }
+
+const DISPLAY_AMOUNT_REGEX = /^\d+(?:\.\d+)?$/;
+
+/**
+ * Parse a human-readable positive decimal amount (e.g. "100" or "25.5" CKB)
+ * into an exact smallest-unit integer string using BigInt math.
+ */
+export function parseDisplayUnitToSmallest(
+  displayValue: string,
+  decimals = 8
+): string {
+  const trimmed = displayValue.trim();
+  if (!DISPLAY_AMOUNT_REGEX.test(trimmed)) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Invalid display amount: "${displayValue}"`,
+      "Please enter a valid positive fare amount."
+    );
+  }
+
+  const [wholePart, fracPart = ""] = trimmed.split(".");
+  if (fracPart.length > decimals) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Amount "${displayValue}" exceeds maximum ${decimals} decimal places`,
+      `Amount supports up to ${decimals} decimal places.`
+    );
+  }
+
+  const scale = 10n ** BigInt(decimals);
+  const whole = BigInt(wholePart) * scale;
+  const paddedFrac = fracPart.padEnd(decimals, "0");
+  const frac = paddedFrac ? BigInt(paddedFrac) : 0n;
+  const total = whole + frac;
+
+  if (total <= 0n) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Amount must be greater than zero, got "${displayValue}"`,
+      "Payment amount must be greater than zero."
+    );
+  }
+
+  return total.toString(10);
+}

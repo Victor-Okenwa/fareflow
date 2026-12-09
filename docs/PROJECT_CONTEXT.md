@@ -93,9 +93,9 @@ public/assets/brand/ # Brand SVG & visual assets
 | ID | Name | Phone | Roles | Assets / Scope |
 |---|---|---|---|---|
 | `demo-user-tunde` | Tunde Adeyemi | `+2348010000001` | `passenger` | Demo passenger |
-| `demo-user-emeka` | Emeka Okafor | `+2348010000002` | `driver`, `passenger` | Keke `LAG-482-KK` (`KK-42`, `Yaba → Oshodi`, `100 CKB`), simulated beacon `BLE-KEKE-042` |
-| `demo-user-amina` | Amina Bello | `+2348010000003` | `station_manager` | Owns **FareFlow Demo Station — Yaba** (`demo-station-yaba`), Pump 1 (`PMS`, `FF-YABA-P1`), Pump 2 (`AGO`, `FF-YABA-P2`), beacon `BLE-STN-YABA-01` |
-| `demo-user-chidi` | Chidi Nwosu | `+2348010000004` | `station_cashier` | Cashier scoped to `demo-station-yaba` |
+| `demo-user-emeka` | Emeka Okafor | `+2348010000002` | `driver`, `passenger` | Keke `ENU-482-KK` (`KK-42`, `Ogbete Main Market → New Haven`, `100 CKB`), simulated beacon `BLE-KEKE-042` |
+| `demo-user-amina` | Amina Bello | `+2348010000003` | `station_manager` | Owns **FareFlow Demo Station — New Haven** (`demo-station-newhaven`, Enugu), Pump 1 (`PMS`, `FF-NHV-P1`), Pump 2 (`AGO`, `FF-NHV-P2`), beacon `BLE-STN-NHV-01` |
+| `demo-user-chidi` | Chidi Nwosu | `+2348010000004` | `station_cashier` | Cashier scoped to `demo-station-newhaven` |
 
 ---
 
@@ -121,6 +121,6 @@ public/assets/brand/ # Brand SVG & visual assets
 - [x] **Category 1 (M1.1–M1.3) — Platform Foundation, DB & Memory:** `src/` migration, Brand/UI tokens, Drizzle SQLite/Turso schema (`0000_lying_korvac.sql`), idempotent demo seed, `AGENTS.md`, `PROJECT_CONTEXT.md`, and `MILESTONE.md`.
 - [x] **Category 2 (M2.1–M2.3) — Fiber Network Payment Rail (`src/lib/fiber/`, `src/features/payments/`):** Local Fiber `v0.10.1` RPC client (`http://localhost:8227`, `Fibt`, `CKB` + `RUSD`), `/api/fiber/status`, `bun run fiber:check`, idempotent payment orchestrator, and 7 passing unit/integration tests.
 - [x] **Category 3 (M3.1–M3.2) — Auth, Multi-Role Sessions & Role-Tailored UX:** Supabase Auth (Email + Password & Google OAuth via `@supabase/ssr` & `src/proxy.ts`), Drizzle `users.supabase_id` sync (`0001_lying_tyger_tiger.sql`), `/onboarding`, `RoleSwitcherMenu`, and Passenger / Driver / Station mobile-first shells.
-- [ ] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** Passenger → Driver fare flow, Driver live alerts, Driver → Station QR fuel flow, and partial refunds.
+- [~] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** `M4.1`–`M4.2` Passenger → Driver Enugu fare flow, vehicle registration, receipts & driver live Web Audio alerts completed; `M4.3`–`M4.4` Driver → Station QR fuel flow & partial refunds next.
 - [ ] **Category 5 — Discovery, Wokwi Hardware & Simulation Testing (`P1`):** Simulated BLE discovery, Wokwi ESP32 + OLED + Buzzer + LED circuit/firmware, software-to-Wokwi bridge, and S1–S6 test matrix.
 - [ ] **Category 6 — Testing, Deployment & Hackathon Submission:** End-to-end invariant checks, Turso + Vercel deploy, README breakdown, and demo video.

@@ -1,4 +1,5 @@
 import { scryptSync } from "node:crypto";
+import { and, eq, ne } from "drizzle-orm";
 import {
   client,
   db,
@@ -23,7 +24,7 @@ async function seed() {
   const passwordHash = hashDemoPassword(DEMO_PASSWORD);
   const now = new Date();
 
-  console.log("Seeding FareFlow demo records...");
+  console.log("Seeding FareFlow Enugu demo records...");
 
   await db
     .insert(users)
@@ -70,16 +71,36 @@ async function seed() {
   await db
     .insert(stations)
     .values({
-      id: "demo-station-yaba",
-      name: "FareFlow Demo Station — Yaba",
-      address: "14 Herbert Macaulay Way, Yaba",
-      city: "Lagos",
+      id: "demo-station-newhaven",
+      name: "FareFlow Demo Station — New Haven",
+      address: "24 Chime Avenue, New Haven",
+      city: "Enugu",
       ownerUserId: "demo-user-amina",
       isActive: true,
       createdAt: now,
       updatedAt: now,
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: stations.id,
+      set: {
+        name: "FareFlow Demo Station — New Haven",
+        address: "24 Chime Avenue, New Haven",
+        city: "Enugu",
+        updatedAt: now,
+      },
+    });
+
+  // Remove any legacy demo station owned by Amina outside New Haven
+  const legacyStations = await db.query.stations.findMany({
+    where: and(
+      eq(stations.ownerUserId, "demo-user-amina"),
+      ne(stations.id, "demo-station-newhaven")
+    ),
+  });
+  for (const legacy of legacyStations) {
+    await db.delete(devices).where(eq(devices.stationId, legacy.id));
+    await db.delete(pumps).where(eq(pumps.stationId, legacy.id));
+  }
 
   await db
     .insert(userRoles)
@@ -106,30 +127,55 @@ async function seed() {
         id: "demo-role-amina-manager",
         userId: "demo-user-amina",
         role: "station_manager",
-        stationId: "demo-station-yaba",
+        stationId: "demo-station-newhaven",
         createdAt: now,
       },
       {
         id: "demo-role-chidi-cashier",
         userId: "demo-user-chidi",
         role: "station_cashier",
-        stationId: "demo-station-yaba",
+        stationId: "demo-station-newhaven",
         createdAt: now,
       },
     ])
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: userRoles.id,
+      set: {
+        stationId: "demo-station-newhaven",
+      },
+    });
+
+  // Ensure Tunde/Emeka roles stay unscoped (stationId null) after bulk onConflictDoUpdate above
+  await db
+    .update(userRoles)
+    .set({ stationId: null })
+    .where(eq(userRoles.userId, "demo-user-tunde"));
+  await db
+    .update(userRoles)
+    .set({ stationId: null })
+    .where(eq(userRoles.userId, "demo-user-emeka"));
+
+  for (const legacy of legacyStations) {
+    await db.delete(stations).where(eq(stations.id, legacy.id));
+  }
 
   await db
     .insert(driverProfiles)
     .values({
       id: "demo-driver-profile-emeka",
       userId: "demo-user-emeka",
-      licenseNumber: "LAG-DEMO-90421",
+      licenseNumber: "ENU-DEMO-90421",
       isVerified: true,
       createdAt: now,
       updatedAt: now,
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: driverProfiles.id,
+      set: {
+        licenseNumber: "ENU-DEMO-90421",
+        updatedAt: now,
+      },
+    });
 
   await db
     .insert(vehicles)
@@ -137,9 +183,9 @@ async function seed() {
       id: "demo-vehicle-keke-42",
       driverUserId: "demo-user-emeka",
       vehicleType: "keke",
-      plateNumber: "LAG-482-KK",
+      plateNumber: "ENU-482-KK",
       displayCode: "KK-42",
-      routeLabel: "Yaba → Oshodi",
+      routeLabel: "Ogbete Main Market → New Haven",
       // 100 CKB in shannons (1 CKB = 100,000,000 shannons)
       defaultFare: "10000000000",
       asset: "CKB",
@@ -147,16 +193,26 @@ async function seed() {
       createdAt: now,
       updatedAt: now,
     })
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: vehicles.id,
+      set: {
+        plateNumber: "ENU-482-KK",
+        displayCode: "KK-42",
+        routeLabel: "Ogbete Main Market → New Haven",
+        defaultFare: "10000000000",
+        isActive: true,
+        updatedAt: now,
+      },
+    });
 
   await db
     .insert(pumps)
     .values([
       {
-        id: "demo-pump-yaba-1",
-        stationId: "demo-station-yaba",
+        id: "demo-pump-nhv-1",
+        stationId: "demo-station-newhaven",
         pumpNumber: "Pump 1",
-        qrCode: "FF-YABA-P1",
+        qrCode: "FF-NHV-P1",
         fuelType: "PMS",
         // 50 CKB/L in shannons (demo unit rate)
         pricePerLitre: "5000000000",
@@ -165,10 +221,10 @@ async function seed() {
         updatedAt: now,
       },
       {
-        id: "demo-pump-yaba-2",
-        stationId: "demo-station-yaba",
+        id: "demo-pump-nhv-2",
+        stationId: "demo-station-newhaven",
         pumpNumber: "Pump 2",
-        qrCode: "FF-YABA-P2",
+        qrCode: "FF-NHV-P2",
         fuelType: "AGO",
         // 60 CKB/L in shannons (demo unit rate)
         pricePerLitre: "6000000000",
@@ -177,7 +233,13 @@ async function seed() {
         updatedAt: now,
       },
     ])
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: pumps.id,
+      set: {
+        stationId: "demo-station-newhaven",
+        updatedAt: now,
+      },
+    });
 
   await db
     .insert(devices)
@@ -194,10 +256,10 @@ async function seed() {
         updatedAt: now,
       },
       {
-        id: "demo-device-station-yaba",
-        deviceCode: "BLE-STN-YABA-01",
+        id: "demo-device-station-nhv",
+        deviceCode: "BLE-STN-NHV-01",
         deviceType: "station_beacon",
-        stationId: "demo-station-yaba",
+        stationId: "demo-station-newhaven",
         isSimulated: true,
         status: "online",
         lastSeenAt: now,
@@ -205,10 +267,17 @@ async function seed() {
         updatedAt: now,
       },
     ])
-    .onConflictDoNothing();
+    .onConflictDoUpdate({
+      target: devices.id,
+      set: {
+        status: "online",
+        lastSeenAt: now,
+        updatedAt: now,
+      },
+    });
 
   console.log(
-    "Demo seed complete (4 demo users, 1 multi-role driver, 1 vehicle + simulated BLE beacon, 1 demo station + 2 pumps + simulated beacon)."
+    "Enugu demo seed complete (4 demo users, 1 multi-role driver, 1 Keke ENU-482-KK / KK-42 + simulated beacon, 1 New Haven demo station + 2 pumps + simulated beacon)."
   );
 }
 

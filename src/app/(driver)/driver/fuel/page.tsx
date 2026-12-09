@@ -38,7 +38,7 @@ async function DriverFuelContent() {
         <CardContent className="text-xs text-muted-foreground">
           Identify a pump by its QR code (e.g.{" "}
           <span className="font-mono font-medium text-foreground">
-            FF-YABA-P1
+            FF-NHV-P1
           </span>
           ) and pay before, during, or after fueling.
         </CardContent>

@@ -131,8 +131,8 @@ describe("Supabase multi-role authentication sync", () => {
       user_metadata: {
         full_name: "Amina Bello",
         initial_role: "station_manager",
-        station_name: "Yaba Energy Hub",
-        station_city: "Lagos",
+        station_name: "New Haven Energy Hub",
+        station_city: "Enugu",
       },
     });
 
@@ -141,8 +141,8 @@ describe("Supabase multi-role authentication sync", () => {
     expect(ctx.activeRole).toBe("station_manager");
     expect(ctx.roles.length).toBe(1);
     expect(ctx.activeStation).not.toBeNull();
-    expect(ctx.activeStation?.name).toBe("Yaba Energy Hub");
-    expect(ctx.activeStation?.city).toBe("Lagos");
+    expect(ctx.activeStation?.name).toBe("New Haven Energy Hub");
+    expect(ctx.activeStation?.city).toBe("Enugu");
     expect(ctx.activeStation?.ownerUserId).toBe("supa-manager-001");
   });
 });

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +27,7 @@ async function PassengerActivityContent() {
           Payment Activity
         </h1>
         <p className="text-xs text-muted-foreground">
-          Verified receipts for your transport fares.
+          Tap any trip to open its verified payment receipt.
         </p>
       </div>
 
@@ -39,23 +40,32 @@ async function PassengerActivityContent() {
       ) : (
         <div className="space-y-2.5">
           {items.map((tx) => (
-            <Card key={tx.id}>
-              <CardContent className="flex items-center justify-between py-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-medium text-foreground">
-                    {tx.vehicle
-                      ? `${tx.vehicle.displayCode} · ${tx.vehicle.plateNumber}`
-                      : tx.station?.name ?? "FareFlow Payment"}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tx.createdAt.toLocaleDateString()} · Status: {tx.status}
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-foreground">
-                  {formatSmallestUnit(tx.amount, 8)} {tx.asset}
-                </span>
-              </CardContent>
-            </Card>
+            <Link
+              key={tx.id}
+              href={`/passenger/receipt/${tx.id}`}
+              className="block"
+            >
+              <Card className="transition-colors hover:border-primary/40">
+                <CardContent className="flex items-center justify-between py-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-medium text-foreground">
+                      {tx.vehicle
+                        ? `${tx.vehicle.displayCode} · ${tx.vehicle.plateNumber}`
+                        : tx.station?.name ?? "FareFlow Payment"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {tx.createdAt.toLocaleDateString()} ·{" "}
+                      {tx.status === "succeeded"
+                        ? "Paid & Verified"
+                        : tx.status}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-foreground">
+                    {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+                  </span>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

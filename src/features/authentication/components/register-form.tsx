@@ -159,7 +159,7 @@ export function RegisterForm() {
                   id="reg-station-name"
                   name="stationName"
                   type="text"
-                  placeholder="e.g. Yaba Mobility Energy"
+                  placeholder="e.g. New Haven Mobility Energy"
                   className="h-10 bg-background"
                   required
                 />
@@ -170,7 +170,7 @@ export function RegisterForm() {
                   id="reg-station-city"
                   name="stationCity"
                   type="text"
-                  placeholder="e.g. Lagos"
+                  placeholder="e.g. Enugu"
                   className="h-10 bg-background"
                 />
               </div>

@@ -119,7 +119,7 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
                   id="onboard-station-name"
                   name="stationName"
                   type="text"
-                  placeholder="e.g. FareFlow Yaba Station"
+                  placeholder="e.g. FareFlow New Haven Station"
                   className="h-10 bg-background"
                   required
                 />
@@ -130,7 +130,7 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
                   id="onboard-station-city"
                   name="stationCity"
                   type="text"
-                  placeholder="e.g. Lagos"
+                  placeholder="e.g. Enugu"
                   className="h-10 bg-background"
                 />
               </div>

@@ -12,6 +12,10 @@ export interface AuthenticatedContext extends AuthContext {
   activeRole: UserRoleType;
 }
 
+export type ApiRoleGuardResult =
+  | { ok: true; ctx: AuthenticatedContext }
+  | { ok: false; status: 401 | 403; error: string };
+
 export async function getCurrentAuthContext(): Promise<AuthContext | null> {
   const supabase = await createSupabaseServerClient();
   const {
@@ -67,4 +71,60 @@ export async function requireRoleContext(
   }
 
   redirect(getHomePathForRole(ctx.activeRole));
+}
+
+export async function getApiRoleContext(
+  allowedRoles: readonly UserRoleType[]
+): Promise<ApiRoleGuardResult> {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Please sign in to continue.",
+    };
+  }
+
+  if (ctx.roles.length === 0 || !ctx.activeRole) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Complete account role setup before continuing.",
+    };
+  }
+
+  if (allowedRoles.includes(ctx.activeRole)) {
+    return {
+      ok: true,
+      ctx: {
+        ...ctx,
+        activeRole: ctx.activeRole,
+      },
+    };
+  }
+
+  const matchingHeldRole = ctx.roles.find((r) =>
+    allowedRoles.includes(r.role)
+  );
+  if (matchingHeldRole) {
+    await switchRoleForUser(ctx.user.id, matchingHeldRole.role);
+    const activeStation =
+      matchingHeldRole.station ??
+      ctx.roles.find((r) => r.station)?.station ??
+      null;
+    return {
+      ok: true,
+      ctx: {
+        ...ctx,
+        activeRole: matchingHeldRole.role,
+        activeStation,
+      },
+    };
+  }
+
+  return {
+    ok: false,
+    status: 403,
+    error: "Your account does not have permission for this action.",
+  };
 }

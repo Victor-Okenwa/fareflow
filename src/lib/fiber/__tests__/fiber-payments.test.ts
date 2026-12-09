@@ -16,6 +16,7 @@ import {
   hexQuantityToDecimal,
   inferCurrencyFromChainHash,
   normalizeHash256,
+  parseDisplayUnitToSmallest,
 } from "@/lib/fiber";
 
 const TEST_PUBKEY =
@@ -133,6 +134,16 @@ describe("Fiber hex and unit helpers", () => {
       SAMPLE_HASH
     );
     expect(inferCurrencyFromChainHash(TEST_CHAIN_HASH)).toBe("Fibt");
+  });
+
+  it("parses display amounts into exact smallest-unit shannons", () => {
+    expect(parseDisplayUnitToSmallest("100", 8)).toBe("10000000000");
+    expect(parseDisplayUnitToSmallest("25.5", 8)).toBe("2550000000");
+    expect(parseDisplayUnitToSmallest("0.00000001", 8)).toBe("1");
+
+    for (const bad of ["0", "-5", "1.123456789", "abc", ""]) {
+      expect(() => parseDisplayUnitToSmallest(bad, 8)).toThrow();
+    }
   });
 });
 

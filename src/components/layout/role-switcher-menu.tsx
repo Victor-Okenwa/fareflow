@@ -214,7 +214,7 @@ export function RoleSwitcherMenu({
                           <Input
                             id="add-station-name"
                             name="stationName"
-                            placeholder="e.g. FareFlow Yaba Station"
+                            placeholder="e.g. FareFlow New Haven Station"
                             className="h-9 bg-background"
                             required
                           />
@@ -224,7 +224,7 @@ export function RoleSwitcherMenu({
                           <Input
                             id="add-station-city"
                             name="stationCity"
-                            placeholder="e.g. Lagos"
+                            placeholder="e.g. Enugu"
                             className="h-9 bg-background"
                           />
                         </div>

@@ -100,7 +100,7 @@ export async function provisionRoleForUser(
     } else if (input.role === "station_manager") {
       const stationName =
         input.stationName?.trim() || "FareFlow Partner Station";
-      const stationCity = input.stationCity?.trim() || "Lagos";
+      const stationCity = input.stationCity?.trim() || "Enugu";
 
       const [station] = await db
         .insert(stations)
