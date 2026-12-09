@@ -120,7 +120,7 @@ public/assets/brand/ # Brand SVG & visual assets
 
 - [x] **Category 1 (M1.1–M1.3) — Platform Foundation, DB & Memory:** `src/` migration, Brand/UI tokens, Drizzle SQLite/Turso schema (`0000_lying_korvac.sql`), idempotent demo seed, `AGENTS.md`, `PROJECT_CONTEXT.md`, and `MILESTONE.md`.
 - [x] **Category 2 (M2.1–M2.3) — Fiber Network Payment Rail (`src/lib/fiber/`, `src/features/payments/`):** Local Fiber `v0.10.1` RPC client (`http://localhost:8227`, `Fibt`, `CKB` + `RUSD`), `/api/fiber/status`, `bun run fiber:check`, idempotent payment orchestrator, and 7 passing unit/integration tests.
-- [ ] **Category 3 — Auth, Multi-Role Sessions & Role-Tailored UX:** Phone + password login, `activeRole` switching, and Passenger / Driver / Station mobile-first shells.
+- [x] **Category 3 (M3.1–M3.2) — Auth, Multi-Role Sessions & Role-Tailored UX:** Supabase Auth (Email + Password & Google OAuth via `@supabase/ssr` & `src/proxy.ts`), Drizzle `users.supabase_id` sync (`0001_lying_tyger_tiger.sql`), `/onboarding`, `RoleSwitcherMenu`, and Passenger / Driver / Station mobile-first shells.
 - [ ] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** Passenger → Driver fare flow, Driver live alerts, Driver → Station QR fuel flow, and partial refunds.
 - [ ] **Category 5 — Discovery, Wokwi Hardware & Simulation Testing (`P1`):** Simulated BLE discovery, Wokwi ESP32 + OLED + Buzzer + LED circuit/firmware, software-to-Wokwi bridge, and S1–S6 test matrix.
 - [ ] **Category 6 — Testing, Deployment & Hackathon Submission:** End-to-end invariant checks, Turso + Vercel deploy, README breakdown, and demo video.

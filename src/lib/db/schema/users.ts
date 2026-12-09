@@ -12,10 +12,13 @@ export const users = sqliteTable("users", {
   id: text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID()),
+  supabaseId: text("supabase_id").unique(),
   fullName: text("full_name").notNull(),
-  phone: text("phone").notNull().unique(),
+  phone: text("phone").unique(),
   email: text("email").unique(),
-  passwordHash: text("password_hash").notNull(),
+  passwordHash: text("password_hash"),
+  avatarUrl: text("avatar_url"),
+  activeRole: text("active_role", { enum: USER_ROLES }),
   fiberNodePubkey: text("fiber_node_pubkey"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()

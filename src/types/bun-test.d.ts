@@ -12,6 +12,8 @@ declare module "bun:test" {
     toEqual(expected: unknown): void;
     toContain(expected: string): void;
     toBeNull(): void;
+    toThrow(expected?: string | RegExp): void;
+    rejects: Matchers<T>;
     not: Matchers<T>;
   }
 

@@ -12,8 +12,8 @@
 |---|---|---|---|
 | **Category 1 — Core Platform Foundation & Data Layer** | `P0` | `src/` structure, Brand/UI, Drizzle SQLite/Turso DB, Demo Seed, Docs | ✅ Completed |
 | **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ✅ Completed (`M2.1`–`M2.3`; `M2.4` optional) |
-| **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Auth, `activeRole` switcher, Passenger / Driver / Station shells | ⏳ Next Up |
-| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ⏳ Pending |
+| **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Supabase Auth (Email + Google), `activeRole` switcher, Passenger / Driver / Station shells | ✅ Completed |
+| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ⏳ Next Up |
 | **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, Wokwi ESP32 circuit/firmware, bridge & tests | ⏳ Pending |
 | **Category 6 — Testing, Deployment & Hackathon Submission** | `P0`/`P1` Gate | End-to-end invariants, Vercel + Turso deploy, demo video & docs | ⏳ Pending |
 | **Category 7 — Post-Hackathon Roadmap** | `P2` | Fleet management, subscriptions, physical BLE hardware, NGN rails | 🗓️ Deferred |
@@ -86,15 +86,14 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 ## Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX (`P0`)
 
 ### M3.1 Authentication & Multi-Role Session Engine (`src/features/authentication/`, `src/app/(auth)/`)
-- [ ] Implement phone + password registration/login using Node `scrypt` verification against `users.passwordHash`.
-- [ ] Store HTTP-only session cookie mapped to `sessions` table with `activeRole` (`passenger | driver | station_cashier | station_manager`).
-- [ ] Build role-switcher endpoint & UI control for multi-role users (e.g., Emeka switching between `driver` and `passenger`).
-- [ ] Include a clearly labeled **Demo Persona Quick-Switch** bar/login helper for rapid hackathon judging (Tunde, Emeka, Amina, Chidi).
-- **Done Criteria:** Users can sign in, switch active roles safely on the server, and access only endpoints permitted for their role.
+- [x] Integrate **Supabase Auth** (`@supabase/ssr`, `@supabase/supabase-js`) supporting Email + Password and **Google OAuth** (`/auth/callback`, `src/proxy.ts`).
+- [x] Sync Supabase Auth identities into Drizzle `users` (`supabaseId`, `avatarUrl`, `activeRole`) and `user_roles` (`passenger | driver | station_cashier | station_manager`) via migration `0001_lying_tyger_tiger.sql`.
+- [x] Build onboarding flow (`/onboarding`), multi-role switcher (`switchActiveRoleAction`, `addUserRoleAction`, `RoleSwitcherMenu`), and server-enforced `requireRoleContext` guards.
+- **Done Criteria:** Users can sign in with Email or Google, complete role onboarding, switch active roles safely on the server, and access only shells permitted for their roles.
 
 ### M3.2 Role-Tailored Mobile-First App Shells
-- [ ] Build distinct navigation & mobile-first layouts under `src/app/(passenger)/`, `src/app/(driver)/`, and `src/app/(business)/` (never reuse one generic admin shell for every user).
-- [ ] Enforce plain, familiar everyday payment language (zero crypto/HTLC/preimage jargon in passenger, driver, or cashier screens).
+- [x] Build distinct navigation & mobile-first layouts under `src/app/(passenger)/`, `src/app/(driver)/`, and `src/app/(business)/` (never reuse one generic admin shell for every user).
+- [x] Enforce plain, familiar everyday payment language (zero crypto/HTLC/preimage jargon in passenger, driver, or cashier screens).
 - **Done Criteria:** All three experiences render cleanly at `375px` mobile width and desktop widths with consistent FareFlow branding.
 
 ---
