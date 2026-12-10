@@ -7,6 +7,8 @@ export const TRANSACTION_PURPOSES = [
   "transport_fare",
   "fuel_payment",
   "refund",
+  "wallet_topup",
+  "wallet_withdrawal",
 ] as const;
 export type TransactionPurpose = (typeof TRANSACTION_PURPOSES)[number];
 
@@ -14,6 +16,8 @@ export const DESTINATION_TYPES = [
   "vehicle",
   "station_pump",
   "user_refund",
+  "user_wallet",
+  "external_wallet",
 ] as const;
 export type DestinationType = (typeof DESTINATION_TYPES)[number];
 

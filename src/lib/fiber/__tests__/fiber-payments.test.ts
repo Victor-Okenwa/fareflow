@@ -7,11 +7,14 @@ import { users } from "@/lib/db/schema";
 import {
   createPaymentInvoice,
   executeManagedPayment,
+  executeWalletWithdrawal,
   verifyTransactionWithFiber,
 } from "@/features/payments";
+import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import {
   decimalToHexQuantity,
   FiberRpcClient,
+  FiberServiceError,
   formatSmallestUnit,
   hexQuantityToDecimal,
   inferCurrencyFromChainHash,
@@ -506,5 +509,232 @@ describe("Payment orchestrator invariants", () => {
     });
     expect(settled.status).toBe("succeeded");
     expect(settled.verifiedAt).not.toBeNull();
+  });
+
+  it("computes exact BigInt wallet balance from verified top-ups, fares, and withdrawals while blocking over-withdrawal", async () => {
+    const TOPUP_HASH =
+      "0x3333333333333333333333333333333333333333333333333333333333333333";
+    const FARE_HASH =
+      "0x4444444444444444444444444444444444444444444444444444444444444444";
+    const WITHDRAW_OVER_HASH =
+      "0x5555555555555555555555555555555555555555555555555555555555555555";
+    const WITHDRAW_OK_HASH =
+      "0x6666666666666666666666666666666666666666666666666666666666666666";
+
+    let topUpPaid = false;
+
+    const client = createMockClient((method, params) => {
+      const arg = (params[0] ?? {}) as Record<string, unknown>;
+      switch (method) {
+        case "node_info":
+          return baseNodeInfo();
+        case "new_invoice": {
+          const isTopUp = String(arg.description ?? "").includes("top-up");
+          return {
+            invoice_address: isTopUp ? "fibt500topup" : "fibt100fare",
+            invoice: {
+              currency: "Fibt",
+              amount: String(arg.amount),
+              signature: null,
+              data: {
+                timestamp: "0x1",
+                payment_hash: isTopUp ? TOPUP_HASH : FARE_HASH,
+                attrs: [],
+              },
+            },
+          };
+        }
+        case "parse_invoice": {
+          const inv = String(arg.invoice ?? "");
+          if (inv === "fibt_over_withdraw") {
+            // 400.00000001 CKB (1 shannon over 400 CKB)
+            return {
+              invoice: {
+                currency: "Fibt",
+                amount: decimalToHexQuantity("40000000001"),
+                signature: null,
+                data: {
+                  timestamp: "0x1",
+                  payment_hash: WITHDRAW_OVER_HASH,
+                  attrs: [],
+                },
+              },
+            };
+          }
+          // 150 CKB
+          return {
+            invoice: {
+              currency: "Fibt",
+              amount: decimalToHexQuantity("15000000000"),
+              signature: null,
+              data: {
+                timestamp: "0x1",
+                payment_hash: WITHDRAW_OK_HASH,
+                attrs: [],
+              },
+            },
+          };
+        }
+        case "send_payment": {
+          const inv = String(arg.invoice ?? "");
+          const hash = inv === "fibt100fare" ? FARE_HASH : WITHDRAW_OK_HASH;
+          return {
+            payment_hash: hash,
+            payment_preimage: SAMPLE_PREIMAGE,
+            status: "Success",
+            created_at: "0x1",
+            last_updated_at: "0x2",
+            failed_error: null,
+            fee: "0x0",
+          };
+        }
+        case "get_payment": {
+          const hash = String(arg.payment_hash ?? "");
+          if (hash === TOPUP_HASH) {
+            throw new Error("Payment not found");
+          }
+          return {
+            payment_hash: hash,
+            payment_preimage: SAMPLE_PREIMAGE,
+            status: "Success",
+            created_at: "0x1",
+            last_updated_at: "0x2",
+            failed_error: null,
+            fee: "0x0",
+          };
+        }
+        case "get_invoice": {
+          const hash = String(arg.payment_hash ?? "");
+          if (hash === TOPUP_HASH) {
+            return {
+              invoice_address: "fibt500topup",
+              invoice: {
+                currency: "Fibt",
+                amount: decimalToHexQuantity("50000000000"),
+                signature: null,
+                data: { timestamp: "0x1", payment_hash: TOPUP_HASH, attrs: [] },
+              },
+              status: topUpPaid ? "Paid" : "Open",
+            };
+          }
+          if (hash === WITHDRAW_OK_HASH) {
+            throw new Error("Invoice not found");
+          }
+          return {
+            invoice_address: "fibt100fare",
+            invoice: {
+              currency: "Fibt",
+              amount: decimalToHexQuantity("10000000000"),
+              signature: null,
+              data: { timestamp: "0x1", payment_hash: FARE_HASH, attrs: [] },
+            },
+            status: "Paid",
+          };
+        }
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
+    });
+
+    const deps = {
+      db: testDb.db,
+      payeeClient: client,
+      payerClient: client,
+      pollAttempts: 1,
+      pollDelayMs: 0,
+    };
+
+    // 1. Create pending 500 CKB top-up — must NOT credit balance before settlement
+    const topUp = await createPaymentInvoice(
+      {
+        idempotencyKey: "wallet-topup-001",
+        payerUserId: "test-payer",
+        recipientUserId: "test-payer",
+        purpose: "wallet_topup",
+        destinationType: "user_wallet",
+        amount: "50000000000",
+        description: "FareFlow wallet top-up",
+      },
+      deps
+    );
+
+    const beforeSettle = await getUserWalletBalanceSummary(
+      { userId: "test-payer" },
+      testDb.db
+    );
+    expect(beforeSettle.availableFormatted).toBe("0");
+    expect(beforeSettle.pendingTopUpCount).toBe(1);
+
+    // 2. Settle top-up via Fiber get_invoice -> balance becomes 500 CKB
+    topUpPaid = true;
+    await verifyTransactionWithFiber(topUp.transaction.id, deps);
+
+    const afterTopUp = await getUserWalletBalanceSummary(
+      { userId: "test-payer" },
+      testDb.db
+    );
+    expect(afterTopUp.availableFormatted).toBe("500");
+    expect(afterTopUp.pendingTopUpCount).toBe(0);
+
+    // 3. Pay 100 CKB fare -> passenger balance 400 CKB, driver balance 100 CKB
+    await executeManagedPayment(
+      {
+        idempotencyKey: "wallet-fare-001",
+        payerUserId: "test-payer",
+        recipientUserId: "test-payee",
+        purpose: "transport_fare",
+        destinationType: "vehicle",
+        amount: "10000000000",
+      },
+      deps
+    );
+
+    const afterFare = await getUserWalletBalanceSummary(
+      { userId: "test-payer" },
+      testDb.db
+    );
+    const driverBal = await getUserWalletBalanceSummary(
+      { userId: "test-payee" },
+      testDb.db
+    );
+    expect(afterFare.availableFormatted).toBe("400");
+    expect(driverBal.availableFormatted).toBe("100");
+
+    // 4. Reject withdrawal 1 shannon over 400 CKB available balance
+    let overWithdrawRejected = false;
+    try {
+      await executeWalletWithdrawal(
+        {
+          idempotencyKey: "wallet-wd-over",
+          userId: "test-payer",
+          invoice: "fibt_over_withdraw",
+        },
+        deps
+      );
+    } catch (err) {
+      overWithdrawRejected = true;
+      expect(err instanceof FiberServiceError).toBe(true);
+      expect((err as FiberServiceError).userMessage).toContain(
+        "Insufficient wallet balance"
+      );
+    }
+    expect(overWithdrawRejected).toBe(true);
+
+    // 5. Execute valid 150 CKB withdrawal -> balance becomes 250 CKB
+    const wd = await executeWalletWithdrawal(
+      {
+        idempotencyKey: "wallet-wd-ok",
+        userId: "test-payer",
+        invoice: "fibt_150_withdraw",
+      },
+      deps
+    );
+    expect(wd.transaction.status).toBe("succeeded");
+
+    const afterWithdraw = await getUserWalletBalanceSummary(
+      { userId: "test-payer" },
+      testDb.db
+    );
+    expect(afterWithdraw.availableFormatted).toBe("250");
   });
 });

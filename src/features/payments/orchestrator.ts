@@ -1,10 +1,13 @@
 import { eq } from "drizzle-orm";
+import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import { db as defaultDb, transactions } from "@/lib/db";
 import {
   decimalToHexQuantity,
   FiberServiceError,
+  formatSmallestUnit,
   getPayeeFiberClient,
   getPayerFiberClient,
+  hexToBigInt,
   inferCurrencyFromChainHash,
   normalizeHash256,
   type CkbScript,
@@ -16,6 +19,8 @@ import type {
   CreatePaymentInvoiceInput,
   CreatePaymentInvoiceResult,
   ExecuteManagedPaymentResult,
+  ExecuteWalletWithdrawalInput,
+  ParsedWithdrawalInvoice,
   PaymentOrchestratorDeps,
   TransactionRecord,
 } from "./types";
@@ -377,6 +382,195 @@ export async function executeManagedPayment(
             "RPC_ERROR",
             error instanceof Error ? error.message : String(error),
             "Payment could not be completed. Please try again.",
+            { cause: error }
+          );
+
+    const [failedTx] = await db
+      .update(transactions)
+      .set({
+        status: "failed",
+        failureReason: fiberError.userMessage,
+        verifiedAt: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+
+    return { transaction: failedTx, wasDuplicate: false, error: fiberError };
+  }
+}
+
+export async function parseExternalWithdrawalInvoice(
+  rawInvoice: string,
+  deps?: PaymentOrchestratorDeps
+): Promise<ParsedWithdrawalInvoice> {
+  const trimmed = rawInvoice.trim();
+  if (!trimmed) {
+    throw new FiberServiceError(
+      "INVALID_INVOICE",
+      "Withdrawal invoice string is empty",
+      "Please paste a valid payment request code from your external wallet."
+    );
+  }
+
+  const { payerClient } = resolveDeps(deps);
+  const parsed = await payerClient.parseInvoice(trimmed);
+
+  if (!parsed.invoice.amount) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      "Withdrawal invoice does not specify an amount",
+      "Payment request must include a specific withdrawal amount."
+    );
+  }
+
+  const amountBig = hexToBigInt(parsed.invoice.amount);
+  if (amountBig <= 0n) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      `Withdrawal invoice amount must be positive, got ${parsed.invoice.amount}`,
+      "Withdrawal amount must be greater than zero."
+    );
+  }
+
+  const amountShannons = amountBig.toString(10);
+
+  return {
+    invoice: trimmed,
+    paymentHash: normalizeHash256(parsed.invoice.data.payment_hash),
+    amountShannons,
+    amountFormatted: formatSmallestUnit(amountShannons, 8),
+    asset: "CKB",
+  };
+}
+
+export async function executeWalletWithdrawal(
+  input: ExecuteWalletWithdrawalInput,
+  deps?: PaymentOrchestratorDeps
+): Promise<ExecuteManagedPaymentResult> {
+  const idempotencyKey = input.idempotencyKey.trim();
+  if (!idempotencyKey) {
+    throw new FiberServiceError(
+      "INVALID_AMOUNT",
+      "idempotencyKey is required for withdrawal",
+      "Invalid withdrawal request reference."
+    );
+  }
+
+  const { db, payerClient, pollAttempts, pollDelayMs } = resolveDeps(deps);
+  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+
+  const existing = await db.query.transactions.findFirst({
+    where: eq(transactions.idempotencyKey, idempotencyKey),
+  });
+
+  if (existing) {
+    if (
+      existing.status === "succeeded" ||
+      existing.status === "failed" ||
+      existing.status === "expired"
+    ) {
+      return { transaction: existing, wasDuplicate: true };
+    }
+    if (existing.status === "processing" && existing.fiberPaymentHash) {
+      const synced = await verifyTransactionWithFiber(existing.id, deps);
+      return { transaction: synced, wasDuplicate: true };
+    }
+  }
+
+  const parsed = await parseExternalWithdrawalInvoice(input.invoice, deps);
+
+  const existingByHash = await db.query.transactions.findFirst({
+    where: eq(transactions.fiberPaymentHash, parsed.paymentHash),
+  });
+
+  if (existingByHash && existingByHash.id !== existing?.id) {
+    throw new FiberServiceError(
+      "INVALID_INVOICE",
+      `Payment hash ${parsed.paymentHash} already exists on transaction ${existingByHash.id}`,
+      existingByHash.purpose === "wallet_topup"
+        ? "Cannot withdraw to a FareFlow top-up request. Paste an external wallet request instead."
+        : "This payment request has already been used."
+    );
+  }
+
+  const balance = await getUserWalletBalanceSummary(
+    { userId: input.userId, asset },
+    db
+  );
+
+  if (BigInt(parsed.amountShannons) > BigInt(balance.availableShannons)) {
+    throw new FiberServiceError(
+      "INSUFFICIENT_LIQUIDITY",
+      `User ${input.userId} requested withdrawal of ${parsed.amountShannons} shannons with ${balance.availableShannons} available`,
+      `Insufficient wallet balance (${balance.availableFormatted} ${asset} available, ${parsed.amountFormatted} ${asset} requested).`
+    );
+  }
+
+  const now = new Date();
+  const [inserted] = await db
+    .insert(transactions)
+    .values({
+      idempotencyKey,
+      payerUserId: input.userId,
+      recipientUserId: null,
+      purpose: "wallet_withdrawal",
+      destinationType: "external_wallet",
+      amount: parsed.amountShannons,
+      asset,
+      status: "processing",
+      fiberPaymentHash: parsed.paymentHash,
+      fiberInvoice: parsed.invoice,
+      fiberPreimage: null,
+      failureReason: null,
+      verifiedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+
+  let tx = inserted;
+
+  try {
+    const sendResult = await payerClient.sendPayment({
+      invoice: parsed.invoice,
+    });
+
+    if (sendResult.status === "Failed") {
+      const [failedTx] = await db
+        .update(transactions)
+        .set({
+          status: "failed",
+          failureReason:
+            sendResult.failed_error ?? "Withdrawal failed during payment routing.",
+          verifiedAt: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(transactions.id, tx.id))
+        .returning();
+
+      return { transaction: failedTx, wasDuplicate: false };
+    }
+
+    for (let attempt = 0; attempt < pollAttempts; attempt++) {
+      tx = await verifyTransactionWithFiber(tx.id, deps);
+      if (tx.status !== "processing") {
+        break;
+      }
+      if (attempt < pollAttempts - 1) {
+        await delay(pollDelayMs);
+      }
+    }
+
+    return { transaction: tx, wasDuplicate: false };
+  } catch (error) {
+    const fiberError =
+      error instanceof FiberServiceError
+        ? error
+        : new FiberServiceError(
+            "RPC_ERROR",
+            error instanceof Error ? error.message : String(error),
+            "Withdrawal could not be completed. Please try again.",
             { cause: error }
           );
 

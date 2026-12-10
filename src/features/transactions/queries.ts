@@ -1,7 +1,128 @@
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, or } from "drizzle-orm";
 import { db as defaultDb, type Database } from "@/lib/db";
-import { transactions, vehicles } from "@/lib/db/schema";
+import {
+  transactions,
+  vehicles,
+  type TransactionPurpose,
+} from "@/lib/db/schema";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
+
+export interface UserWalletBalanceSummary {
+  asset: string;
+  availableShannons: string;
+  availableFormatted: string;
+  totalCreditsShannons: string;
+  totalCreditsFormatted: string;
+  totalDebitsShannons: string;
+  totalDebitsFormatted: string;
+  pendingTopUpCount: number;
+}
+
+export function describeUserTransaction(
+  tx: {
+    purpose: TransactionPurpose;
+    payerUserId: string;
+    recipientUserId: string | null;
+    vehicle?: { displayCode: string; plateNumber: string } | null;
+    station?: { name: string } | null;
+  },
+  userId: string
+): { title: string; isCredit: boolean } {
+  if (tx.purpose === "wallet_topup") {
+    return { title: "Wallet Top-Up", isCredit: true };
+  }
+  if (tx.purpose === "wallet_withdrawal") {
+    return { title: "Wallet Withdrawal", isCredit: false };
+  }
+  if (tx.purpose === "refund") {
+    return {
+      title: tx.station?.name ? `Refund · ${tx.station.name}` : "Payment Refund",
+      isCredit: tx.recipientUserId === userId,
+    };
+  }
+
+  const isCredit =
+    tx.recipientUserId === userId && tx.payerUserId !== userId;
+  const title = tx.vehicle
+    ? `${tx.vehicle.displayCode} · ${tx.vehicle.plateNumber}`
+    : tx.station?.name ?? "FareFlow Payment";
+
+  return { title, isCredit };
+}
+
+export async function getUserWalletBalanceSummary(
+  input: { userId: string; asset?: string },
+  db: Database = defaultDb
+): Promise<UserWalletBalanceSummary> {
+  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+
+  const rows = await db.query.transactions.findMany({
+    where: and(
+      eq(transactions.asset, asset),
+      or(
+        eq(transactions.payerUserId, input.userId),
+        eq(transactions.recipientUserId, input.userId)
+      )
+    ),
+    columns: {
+      payerUserId: true,
+      recipientUserId: true,
+      purpose: true,
+      amount: true,
+      status: true,
+      verifiedAt: true,
+    },
+  });
+
+  let credits = 0n;
+  let debits = 0n;
+  let pendingTopUpCount = 0;
+
+  for (const row of rows) {
+    const amountBig = BigInt(row.amount);
+    const isVerified = row.status === "succeeded" && row.verifiedAt !== null;
+
+    if (
+      row.purpose === "wallet_topup" &&
+      row.recipientUserId === input.userId &&
+      (row.status === "pending" || row.status === "processing")
+    ) {
+      pendingTopUpCount += 1;
+    }
+
+    if (isVerified && row.recipientUserId === input.userId) {
+      credits += amountBig;
+    }
+
+    // Outgoing verified payments + in-flight withdrawals reduce spendable balance
+    const isVerifiedOutgoing =
+      isVerified &&
+      row.purpose !== "wallet_topup" &&
+      row.payerUserId === input.userId;
+
+    const isReservedWithdrawal =
+      row.purpose === "wallet_withdrawal" &&
+      row.status === "processing" &&
+      row.payerUserId === input.userId;
+
+    if (isVerifiedOutgoing || isReservedWithdrawal) {
+      debits += amountBig;
+    }
+  }
+
+  const available = credits > debits ? credits - debits : 0n;
+
+  return {
+    asset,
+    availableShannons: available.toString(10),
+    availableFormatted: formatSmallestUnit(available.toString(10), 8),
+    totalCreditsShannons: credits.toString(10),
+    totalCreditsFormatted: formatSmallestUnit(credits.toString(10), 8),
+    totalDebitsShannons: debits.toString(10),
+    totalDebitsFormatted: formatSmallestUnit(debits.toString(10), 8),
+    pendingTopUpCount,
+  };
+}
 
 export interface VerifiedDriverConfirmationItem {
   id: string;

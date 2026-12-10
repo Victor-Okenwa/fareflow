@@ -1,12 +1,9 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  ArrowReloadHorizontalIcon,
-  DashboardSquare02Icon,
-  FuelStationIcon,
-} from "@hugeicons/core-free-icons";
+  BusinessSidebarNav,
+  MobileBottomNav,
+} from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLE_LABELS } from "@/features/authentication/role-routes";
@@ -20,16 +17,6 @@ async function BusinessShell({ children }: { children: ReactNode }) {
     role: r.role,
     stationName: r.station?.name ?? null,
   }));
-
-  const navItems = [
-    { href: "/business", label: "Overview", icon: DashboardSquare02Icon },
-    { href: "/business/pumps", label: "Pumps & QR", icon: FuelStationIcon },
-    {
-      href: "/business/refunds",
-      label: "Refunds",
-      icon: ArrowReloadHorizontalIcon,
-    },
-  ];
 
   return (
     <div className="flex min-h-dvh flex-1 bg-slate-50">
@@ -53,25 +40,7 @@ async function BusinessShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <nav
-          aria-label="Station navigation"
-          className="flex-1 space-y-1 p-3"
-        >
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              <HugeiconsIcon
-                icon={item.icon}
-                strokeWidth={2}
-                className="size-4 text-teal-400"
-              />
-              <span>{item.label}</span>
-            </Link>
-          ))}
-        </nav>
+        <BusinessSidebarNav />
 
         <div className="border-t border-white/10 p-4">
           <p className="text-[11px] font-medium text-slate-300">
@@ -126,25 +95,11 @@ async function BusinessShell({ children }: { children: ReactNode }) {
           {children}
         </main>
 
-        <nav
-          aria-label="Mobile station navigation"
-          className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t bg-background/95 py-2 backdrop-blur-xs md:hidden"
-        >
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-primary"
-            >
-              <HugeiconsIcon
-                icon={item.icon}
-                strokeWidth={2}
-                className="size-4"
-              />
-              <span>{item.label}</span>
-            </Link>
-          ))}
-        </nav>
+        <MobileBottomNav
+          group="business"
+          ariaLabel="Mobile station navigation"
+          className="md:hidden"
+        />
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ export type FiberErrorCode =
   | "INVOICE_NOT_FOUND"
   | "INVOICE_EXPIRED"
   | "INVOICE_CANCELLED"
+  | "INVALID_INVOICE"
   | "INVALID_AMOUNT"
   | "RPC_ERROR";
 
@@ -107,6 +108,20 @@ export function classifyFiberRpcError(
       "INVOICE_CANCELLED",
       rawMessage,
       "This payment request was cancelled.",
+      { rpcCode, rpcData }
+    );
+  }
+
+  if (
+    lower.includes("parse") ||
+    lower.includes("bech32") ||
+    lower.includes("invalid invoice") ||
+    lower.includes("malformed")
+  ) {
+    return new FiberServiceError(
+      "INVALID_INVOICE",
+      rawMessage,
+      "That payment request code is invalid. Please check and paste it again.",
       { rpcCode, rpcData }
     );
   }

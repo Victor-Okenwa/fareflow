@@ -1,12 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Coins01Icon,
-  FuelStationIcon,
-  Notification03Icon,
-} from "@hugeicons/core-free-icons";
+import { MobileBottomNav } from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
@@ -58,40 +53,11 @@ async function DriverShell({ children }: { children: ReactNode }) {
 
       <main className="flex-1 px-4 py-5 pb-24">{children}</main>
 
-      <nav
-        aria-label="Driver navigation"
-        className="fixed inset-x-0 bottom-0 z-20 mx-auto grid w-full max-w-lg grid-cols-3 border-t bg-background/95 py-2 backdrop-blur-xs"
-      >
-        <Link
-          href="/driver"
-          className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-foreground hover:text-primary"
-        >
-          <HugeiconsIcon
-            icon={Notification03Icon}
-            strokeWidth={2}
-            className="size-4 text-primary"
-          />
-          <span>Receive Fares</span>
-        </Link>
-        <Link
-          href="/driver/fuel"
-          className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-        >
-          <HugeiconsIcon
-            icon={FuelStationIcon}
-            strokeWidth={2}
-            className="size-4"
-          />
-          <span>Buy Fuel</span>
-        </Link>
-        <Link
-          href="/driver/earnings"
-          className="flex flex-col items-center gap-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-        >
-          <HugeiconsIcon icon={Coins01Icon} strokeWidth={2} className="size-4" />
-          <span>Earnings</span>
-        </Link>
-      </nav>
+      <MobileBottomNav
+        group="driver"
+        ariaLabel="Driver navigation"
+        className="mx-auto w-full max-w-lg"
+      />
     </div>
   );
 }

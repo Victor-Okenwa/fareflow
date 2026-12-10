@@ -35,6 +35,21 @@ export interface ExecuteManagedPaymentResult {
   error?: FiberServiceError;
 }
 
+export interface ParsedWithdrawalInvoice {
+  invoice: string;
+  paymentHash: string;
+  amountShannons: string;
+  amountFormatted: string;
+  asset: string;
+}
+
+export interface ExecuteWalletWithdrawalInput {
+  idempotencyKey: string;
+  userId: string;
+  invoice: string;
+  asset?: string;
+}
+
 export interface PaymentOrchestratorDeps {
   db?: Database;
   payeeClient?: FiberRpcClient;

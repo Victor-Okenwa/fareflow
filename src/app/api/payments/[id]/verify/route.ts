@@ -1,6 +1,7 @@
 import { getApiRoleContext } from "@/features/authentication/session";
 import { verifyTransactionWithFiber } from "@/features/payments";
 import { getTransactionReceiptForUser } from "@/features/transactions/queries";
+import { USER_ROLES } from "@/lib/db/schema/users";
 import { FiberServiceError } from "@/lib/fiber/errors";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
 
@@ -9,7 +10,7 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  const auth = await getApiRoleContext(["passenger", "driver"]);
+  const auth = await getApiRoleContext(USER_ROLES);
 
   if (!auth.ok) {
     return Response.json({ error: auth.error }, { status: auth.status });

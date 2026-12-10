@@ -19,7 +19,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { verifyTransactionWithFiber } from "@/features/payments";
 import { getTransactionReceiptForUser } from "@/features/transactions/queries";
+import type { TransactionPurpose } from "@/lib/db/schema";
+import { USER_ROLES } from "@/lib/db/schema/users";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
+
+const PURPOSE_LABELS: Record<TransactionPurpose, string> = {
+  transport_fare: "Transport Fare",
+  fuel_payment: "Fuel Payment",
+  refund: "Payment Refund",
+  wallet_topup: "Wallet Top-Up",
+  wallet_withdrawal: "Wallet Withdrawal",
+};
 
 async function ReceiptContent({
   params,
@@ -28,7 +38,7 @@ async function ReceiptContent({
 }) {
   const [{ id }, ctx] = await Promise.all([
     params,
-    requireRoleContext(["passenger", "driver"]),
+    requireRoleContext(USER_ROLES),
   ]);
 
   let tx = await getTransactionReceiptForUser({
@@ -117,6 +127,13 @@ async function ReceiptContent({
               </span>
             </div>
 
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Type</span>
+              <span className="font-medium text-foreground">
+                {PURPOSE_LABELS[tx.purpose]}
+              </span>
+            </div>
+
             {tx.vehicle ? (
               <>
                 <div className="flex justify-between gap-4">
@@ -135,15 +152,22 @@ async function ReceiptContent({
             ) : null}
 
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Passenger</span>
+              <span className="text-muted-foreground">
+                {tx.purpose === "wallet_topup" ||
+                tx.purpose === "wallet_withdrawal"
+                  ? "Account"
+                  : "Payer"}
+              </span>
               <span className="font-medium text-foreground">
                 {tx.payer.fullName}
               </span>
             </div>
 
-            {tx.recipient ? (
+            {tx.recipient &&
+            tx.purpose !== "wallet_topup" &&
+            tx.purpose !== "wallet_withdrawal" ? (
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Driver</span>
+                <span className="text-muted-foreground">Recipient</span>
                 <span className="font-medium text-foreground">
                   {tx.recipient.fullName}
                 </span>
