@@ -12,7 +12,14 @@ import {
 } from "@/features/payments";
 import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import {
+  formatCurrencyDisplay,
+  parseCurrencyInputToSmallest,
+} from "@/lib/currencies";
+import {
+  checkFiberReadiness,
   decimalToHexQuantity,
+  encodeCkbScriptMolecule,
+  extractInvoiceUdtScriptHex,
   FiberRpcClient,
   FiberServiceError,
   formatSmallestUnit,
@@ -224,6 +231,7 @@ describe("Payment orchestrator invariants", () => {
         purpose: "transport_fare",
         destinationType: "vehicle",
         amount: "10000000000",
+        asset: "CKB",
       },
       {
         db: testDb.db,
@@ -299,6 +307,7 @@ describe("Payment orchestrator invariants", () => {
         purpose: "transport_fare",
         destinationType: "vehicle",
         amount: "10000000000",
+        asset: "CKB",
       },
       {
         db: testDb.db,
@@ -377,6 +386,7 @@ describe("Payment orchestrator invariants", () => {
       purpose: "transport_fare" as const,
       destinationType: "vehicle" as const,
       amount: "10000000000",
+      asset: "CKB",
     };
 
     const deps = {
@@ -430,6 +440,7 @@ describe("Payment orchestrator invariants", () => {
         purpose: "transport_fare",
         destinationType: "vehicle",
         amount: "10000000000",
+        asset: "CKB",
       },
       {
         db: testDb.db,
@@ -487,6 +498,7 @@ describe("Payment orchestrator invariants", () => {
         purpose: "transport_fare",
         destinationType: "vehicle",
         amount: "10000000000",
+        asset: "CKB",
       },
       { db: testDb.db, payeeClient: client, payerClient: client }
     );
@@ -653,13 +665,14 @@ describe("Payment orchestrator invariants", () => {
         purpose: "wallet_topup",
         destinationType: "user_wallet",
         amount: "50000000000",
+        asset: "CKB",
         description: "FareFlow wallet top-up",
       },
       deps
     );
 
     const beforeSettle = await getUserWalletBalanceSummary(
-      { userId: "test-payer" },
+      { userId: "test-payer", asset: "CKB" },
       testDb.db
     );
     expect(beforeSettle.availableFormatted).toBe("0");
@@ -670,7 +683,7 @@ describe("Payment orchestrator invariants", () => {
     await verifyTransactionWithFiber(topUp.transaction.id, deps);
 
     const afterTopUp = await getUserWalletBalanceSummary(
-      { userId: "test-payer" },
+      { userId: "test-payer", asset: "CKB" },
       testDb.db
     );
     expect(afterTopUp.availableFormatted).toBe("500");
@@ -685,16 +698,17 @@ describe("Payment orchestrator invariants", () => {
         purpose: "transport_fare",
         destinationType: "vehicle",
         amount: "10000000000",
+        asset: "CKB",
       },
       deps
     );
 
     const afterFare = await getUserWalletBalanceSummary(
-      { userId: "test-payer" },
+      { userId: "test-payer", asset: "CKB" },
       testDb.db
     );
     const driverBal = await getUserWalletBalanceSummary(
-      { userId: "test-payee" },
+      { userId: "test-payee", asset: "CKB" },
       testDb.db
     );
     expect(afterFare.availableFormatted).toBe("400");
@@ -708,6 +722,7 @@ describe("Payment orchestrator invariants", () => {
           idempotencyKey: "wallet-wd-over",
           userId: "test-payer",
           invoice: "fibt_over_withdraw",
+          asset: "CKB",
         },
         deps
       );
@@ -726,15 +741,351 @@ describe("Payment orchestrator invariants", () => {
         idempotencyKey: "wallet-wd-ok",
         userId: "test-payer",
         invoice: "fibt_150_withdraw",
+        asset: "CKB",
       },
       deps
     );
     expect(wd.transaction.status).toBe("succeeded");
 
     const afterWithdraw = await getUserWalletBalanceSummary(
-      { userId: "test-payer" },
+      { userId: "test-payer", asset: "CKB" },
       testDb.db
     );
     expect(afterWithdraw.availableFormatted).toBe("250");
+  });
+});
+
+describe("Phase C NGN xUDT, Molecule script verification, and readiness", () => {
+  const NGN_SCRIPT = {
+    code_hash:
+      "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb" as const,
+    hash_type: "type" as const,
+    args: "0x1a8e233a37c73be1f28009ab6a6f71abd7cec8ff3ec2a968446c37767968c209" as const,
+  };
+  const RUSD_SCRIPT = {
+    code_hash:
+      "0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a" as const,
+    hash_type: "type" as const,
+    args: "0x878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b" as const,
+  };
+
+  let testDb: Awaited<ReturnType<typeof createTestDb>>;
+
+  beforeEach(async () => {
+    testDb = await createTestDb();
+  });
+
+  it("encodes CkbScript into canonical Molecule bytes matching live Fiber v0.10.1 output and extracts udt_script", () => {
+    const encodedRusd = encodeCkbScriptMolecule(RUSD_SCRIPT);
+    expect(encodedRusd).toBe(
+      "0x550000001000000030000000310000001142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a0120000000878fcc6f1f08d48e87bb1c3b3d5083f23f8a39c5d5c764f253b55b998526439b"
+    );
+
+    const extracted = extractInvoiceUdtScriptHex({
+      currency: "Fibt",
+      amount: "0x5f5e100",
+      signature: null,
+      data: {
+        timestamp: "0x1",
+        payment_hash: SAMPLE_HASH,
+        attrs: [{ description: "test" }, { udt_script: encodedRusd }],
+      },
+    });
+    expect(extracted).toBe(encodedRusd);
+
+    const nativeCkb = extractInvoiceUdtScriptHex({
+      currency: "Fibt",
+      amount: "0x5f5e100",
+      signature: null,
+      data: {
+        timestamp: "0x1",
+        payment_hash: SAMPLE_HASH,
+        attrs: [{ description: "native ckb" }],
+      },
+    });
+    expect(nativeCkb).toBeNull();
+  });
+
+  it("formats and parses NGN currency amounts with grouping and kobo decimal validation", () => {
+    expect(formatCurrencyDisplay("20000000000", "NGN")).toBe("₦200");
+    expect(formatCurrencyDisplay("125050000000", "NGN")).toBe("₦1,250.50");
+    expect(formatCurrencyDisplay("200000000000", "NGN", { includeCode: true })).toBe(
+      "₦2,000 NGN"
+    );
+    expect(formatCurrencyDisplay("10000000000", "CKB")).toBe("100 CKB");
+
+    expect(parseCurrencyInputToSmallest("₦1,250.50", "NGN")).toBe("125050000000");
+    expect(parseCurrencyInputToSmallest("200", "NGN")).toBe("20000000000");
+    expect(() => parseCurrencyInputToSmallest("10.123", "NGN")).toThrow();
+  });
+
+  it("attaches NGN udt_type_script automatically on createPaymentInvoice and enforces Molecule UDT match on withdrawals", async () => {
+    const ngnMolecule = encodeCkbScriptMolecule(NGN_SCRIPT);
+    const rusdMolecule = encodeCkbScriptMolecule(RUSD_SCRIPT);
+    let capturedNewInvoiceParams: Record<string, unknown> | null = null;
+
+    const client = createMockClient((method, params) => {
+      const arg = (params[0] ?? {}) as Record<string, unknown>;
+      switch (method) {
+        case "node_info":
+          return {
+            ...baseNodeInfo(),
+            udt_cfg_infos: [
+              { name: "RUSD", script: RUSD_SCRIPT, cell_deps: [] },
+              { name: "NGN", script: NGN_SCRIPT, cell_deps: [] },
+            ],
+          };
+        case "new_invoice":
+          capturedNewInvoiceParams = arg;
+          return {
+            invoice_address: "fibt_ngn_topup",
+            invoice: {
+              currency: "Fibt",
+              amount: String(arg.amount),
+              signature: null,
+              data: {
+                timestamp: "0x1",
+                payment_hash:
+                  "0x7777777777777777777777777777777777777777777777777777777777777777",
+                attrs: [{ udt_script: ngnMolecule }],
+              },
+            },
+          };
+        case "parse_invoice": {
+          const inv = String(arg.invoice ?? "");
+          if (inv === "fibt_native_ckb_inv") {
+            return {
+              invoice: {
+                currency: "Fibt",
+                amount: decimalToHexQuantity("10000000000"),
+                signature: null,
+                data: {
+                  timestamp: "0x1",
+                  payment_hash:
+                    "0x8888888888888888888888888888888888888888888888888888888888888888",
+                  attrs: [{ description: "native ckb" }],
+                },
+              },
+            };
+          }
+          if (inv === "fibt_rusd_inv") {
+            return {
+              invoice: {
+                currency: "Fibt",
+                amount: decimalToHexQuantity("10000000000"),
+                signature: null,
+                data: {
+                  timestamp: "0x1",
+                  payment_hash:
+                    "0x9999999999999999999999999999999999999999999999999999999999999999",
+                  attrs: [{ udt_script: rusdMolecule }],
+                },
+              },
+            };
+          }
+          return {
+            invoice: {
+              currency: "Fibt",
+              amount: decimalToHexQuantity("15000000000"), // 150 NGN
+              signature: null,
+              data: {
+                timestamp: "0x1",
+                payment_hash:
+                  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                attrs: [{ udt_script: ngnMolecule }],
+              },
+            },
+          };
+        }
+        case "send_payment":
+          return {
+            payment_hash:
+              "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            payment_preimage: SAMPLE_PREIMAGE,
+            status: "Success",
+            created_at: "0x1",
+            last_updated_at: "0x2",
+            failed_error: null,
+            fee: "0x0",
+          };
+        case "get_payment":
+          return {
+            payment_hash: String(arg.payment_hash),
+            payment_preimage: SAMPLE_PREIMAGE,
+            status: "Success",
+            created_at: "0x1",
+            last_updated_at: "0x2",
+            failed_error: null,
+            fee: "0x0",
+          };
+        case "get_invoice":
+          return {
+            invoice_address: "fibt_ngn_topup",
+            invoice: {
+              currency: "Fibt",
+              amount: decimalToHexQuantity("50000000000"),
+              signature: null,
+              data: {
+                timestamp: "0x1",
+                payment_hash: String(arg.payment_hash),
+                attrs: [{ udt_script: ngnMolecule }],
+              },
+            },
+            status: "Paid",
+          };
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
+    });
+
+    const deps = {
+      db: testDb.db,
+      payeeClient: client,
+      payerClient: client,
+      pollAttempts: 1,
+      pollDelayMs: 0,
+    };
+
+    // 1. Top up 500 NGN (default asset) -> injects udt_type_script automatically
+    const topUp = await createPaymentInvoice(
+      {
+        idempotencyKey: "ngn-topup-001",
+        payerUserId: "test-payer",
+        recipientUserId: "test-payer",
+        purpose: "wallet_topup",
+        destinationType: "user_wallet",
+        amount: "50000000000",
+      },
+      deps
+    );
+    expect(topUp.transaction.asset).toBe("NGN");
+    expect((capturedNewInvoiceParams as { udt_type_script?: unknown } | null)?.udt_type_script).toEqual(NGN_SCRIPT);
+    await verifyTransactionWithFiber(topUp.transaction.id, deps);
+
+    // 2. Reject native CKB invoice when withdrawing NGN
+    let rejectedCkb = false;
+    try {
+      await executeWalletWithdrawal(
+        {
+          idempotencyKey: "ngn-wd-ckb-mismatch",
+          userId: "test-payer",
+          invoice: "fibt_native_ckb_inv",
+          asset: "NGN",
+        },
+        deps
+      );
+    } catch (err) {
+      rejectedCkb =
+        err instanceof FiberServiceError && err.code === "INVALID_INVOICE";
+    }
+    expect(rejectedCkb).toBe(true);
+
+    // 3. Reject wrong-UDT (RUSD) invoice when withdrawing NGN
+    let rejectedRusd = false;
+    try {
+      await executeWalletWithdrawal(
+        {
+          idempotencyKey: "ngn-wd-rusd-mismatch",
+          userId: "test-payer",
+          invoice: "fibt_rusd_inv",
+          asset: "NGN",
+        },
+        deps
+      );
+    } catch (err) {
+      rejectedRusd =
+        err instanceof FiberServiceError && err.code === "INVALID_INVOICE";
+    }
+    expect(rejectedRusd).toBe(true);
+
+    // 4. Succeed with valid NGN Molecule udt_script invoice
+    const okWd = await executeWalletWithdrawal(
+      {
+        idempotencyKey: "ngn-wd-valid",
+        userId: "test-payer",
+        invoice: "fibt_ngn_inv",
+        asset: "NGN",
+      },
+      deps
+    );
+    expect(okWd.transaction.status).toBe("succeeded");
+    expect(okWd.transaction.asset).toBe("NGN");
+  });
+
+  it("computes NGN UDT channel liquidity in checkFiberReadiness and flags missing whitelist", async () => {
+    const payeeClient = createMockClient((method) => {
+      switch (method) {
+        case "node_info":
+          return {
+            ...baseNodeInfo(),
+            pubkey: TEST_PUBKEY,
+            udt_cfg_infos: [{ name: "NGN", script: NGN_SCRIPT, cell_deps: [] }],
+          };
+        case "list_peers":
+          return { peers: [{ pubkey: "03peer", address: "/ip4/127.0.0.1/tcp/8230" }] };
+        case "list_channels":
+          return {
+            channels: [
+              {
+                channel_id: SAMPLE_HASH,
+                is_public: true,
+                is_acceptor: true,
+                is_one_way: false,
+                channel_outpoint: "0x01",
+                pubkey: "03peer",
+                funding_udt_type_script: NGN_SCRIPT,
+                state: "ChannelReady",
+                local_balance: decimalToHexQuantity("250000000000"), // 2,500 NGN
+                offered_tlc_balance: "0x0",
+                remote_balance: decimalToHexQuantity("175000000000"), // 1,750 NGN
+                received_tlc_balance: "0x0",
+                pending_tlcs: [],
+                latest_commitment_transaction_hash: null,
+                created_at: "0x1",
+                enabled: true,
+                tlc_expiry_delta: "0xdbba00",
+                tlc_fee_proportional_millionths: "0x3e8",
+                shutdown_transaction_hash: null,
+                failure_detail: null,
+              },
+            ],
+          };
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
+    });
+
+    const readiness = await checkFiberReadiness({
+      payeeClient,
+      payerClient: payeeClient,
+      defaultAsset: "NGN",
+    });
+    expect(readiness.defaultAsset).toBe("NGN");
+    expect(readiness.assetWhitelistedOnPayee).toBe(true);
+    expect(readiness.totalLocalAssetFormatted).toBe("2500");
+    expect(readiness.totalRemoteAssetFormatted).toBe("1750");
+    expect(readiness.canCreateInvoices).toBe(true);
+
+    const missingWhitelistClient = createMockClient((method) => {
+      switch (method) {
+        case "node_info":
+          return { ...baseNodeInfo(), udt_cfg_infos: [] };
+        case "list_peers":
+          return { peers: [] };
+        case "list_channels":
+          return { channels: [] };
+        default:
+          throw new Error(`Unexpected RPC method: ${method}`);
+      }
+    });
+
+    const missing = await checkFiberReadiness({
+      payeeClient: missingWhitelistClient,
+      payerClient: missingWhitelistClient,
+      defaultAsset: "NGN",
+    });
+    expect(missing.assetWhitelistedOnPayee).toBe(false);
+    expect(missing.canCreateInvoices).toBe(false);
+    expect(missing.actionRequired).toContain("udt_whitelist");
   });
 });

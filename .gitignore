@@ -45,3 +45,6 @@ next-env.d.ts
 *.db
 *.db-shm
 *.db-wal
+
+# local secondary fiber node data
+/.fiber-node2/

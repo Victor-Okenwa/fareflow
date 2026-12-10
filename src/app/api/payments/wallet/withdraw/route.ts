@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   try {
     if (body.previewOnly) {
       const [parsed, balance] = await Promise.all([
-        parseExternalWithdrawalInvoice(invoice),
+        parseExternalWithdrawalInvoice(invoice, undefined, "CKB"),
         getUserWalletBalanceSummary({
           userId: auth.ctx.user.id,
           asset: "CKB",

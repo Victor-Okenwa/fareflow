@@ -1,8 +1,11 @@
 import { eq } from "drizzle-orm";
 import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
+import { DEFAULT_ASSET, getAssetMetadata } from "@/lib/currencies";
 import { db as defaultDb, transactions } from "@/lib/db";
 import {
   decimalToHexQuantity,
+  encodeCkbScriptMolecule,
+  extractInvoiceUdtScriptHex,
   FiberServiceError,
   formatSmallestUnit,
   getPayeeFiberClient,
@@ -71,7 +74,7 @@ export function resolveAssetUdtScript(
     throw new FiberServiceError(
       "INVALID_AMOUNT",
       `Asset "${asset}" is not configured on this Fiber node`,
-      `Unsupported payment asset (${asset}).`
+      `Payment asset (${normalized}) is not enabled on the payment node yet.`
     );
   }
 
@@ -96,7 +99,7 @@ export async function createPaymentInvoice(
   assertValidPaymentInput(input);
   const { db, payeeClient } = resolveDeps(deps);
   const idempotencyKey = input.idempotencyKey.trim();
-  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+  const asset = (input.asset ?? DEFAULT_ASSET).trim().toUpperCase();
 
   const existing = await db.query.transactions.findFirst({
     where: eq(transactions.idempotencyKey, idempotencyKey),
@@ -402,7 +405,8 @@ export async function executeManagedPayment(
 
 export async function parseExternalWithdrawalInvoice(
   rawInvoice: string,
-  deps?: PaymentOrchestratorDeps
+  deps?: PaymentOrchestratorDeps,
+  expectedAsset: string = DEFAULT_ASSET
 ): Promise<ParsedWithdrawalInvoice> {
   const trimmed = rawInvoice.trim();
   if (!trimmed) {
@@ -413,14 +417,38 @@ export async function parseExternalWithdrawalInvoice(
     );
   }
 
+  const asset = expectedAsset.trim().toUpperCase() || DEFAULT_ASSET;
   const { payerClient } = resolveDeps(deps);
-  const parsed = await payerClient.parseInvoice(trimmed);
+  const [parsed, nodeInfo] = await Promise.all([
+    payerClient.parseInvoice(trimmed),
+    payerClient.nodeInfo(),
+  ]);
 
   if (!parsed.invoice.amount) {
     throw new FiberServiceError(
       "INVALID_AMOUNT",
       "Withdrawal invoice does not specify an amount",
       "Payment request must include a specific withdrawal amount."
+    );
+  }
+
+  const expectedUdtScript = resolveAssetUdtScript(asset, nodeInfo);
+  const invoiceUdtHex = extractInvoiceUdtScriptHex(parsed.invoice);
+
+  if (expectedUdtScript) {
+    const expectedHex = encodeCkbScriptMolecule(expectedUdtScript);
+    if (!invoiceUdtHex || invoiceUdtHex !== expectedHex) {
+      throw new FiberServiceError(
+        "INVALID_INVOICE",
+        `Withdrawal invoice UDT script (${invoiceUdtHex ?? "native CKB"}) does not match expected ${asset} script (${expectedHex})`,
+        `This payment request is not for ${asset}. Please generate a ${asset} payment request in your external wallet.`
+      );
+    }
+  } else if (invoiceUdtHex !== null) {
+    throw new FiberServiceError(
+      "INVALID_INVOICE",
+      `Expected native CKB invoice, but received UDT script ${invoiceUdtHex}`,
+      "This payment request is for a token asset, not CKB."
     );
   }
 
@@ -434,13 +462,14 @@ export async function parseExternalWithdrawalInvoice(
   }
 
   const amountShannons = amountBig.toString(10);
+  const meta = getAssetMetadata(asset);
 
   return {
     invoice: trimmed,
     paymentHash: normalizeHash256(parsed.invoice.data.payment_hash),
     amountShannons,
-    amountFormatted: formatSmallestUnit(amountShannons, 8),
-    asset: "CKB",
+    amountFormatted: formatSmallestUnit(amountShannons, meta.decimals),
+    asset,
   };
 }
 
@@ -458,7 +487,7 @@ export async function executeWalletWithdrawal(
   }
 
   const { db, payerClient, pollAttempts, pollDelayMs } = resolveDeps(deps);
-  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+  const asset = (input.asset ?? DEFAULT_ASSET).trim().toUpperCase();
 
   const existing = await db.query.transactions.findFirst({
     where: eq(transactions.idempotencyKey, idempotencyKey),
@@ -478,7 +507,11 @@ export async function executeWalletWithdrawal(
     }
   }
 
-  const parsed = await parseExternalWithdrawalInvoice(input.invoice, deps);
+  const parsed = await parseExternalWithdrawalInvoice(
+    input.invoice,
+    deps,
+    asset
+  );
 
   const existingByHash = await db.query.transactions.findFirst({
     where: eq(transactions.fiberPaymentHash, parsed.paymentHash),

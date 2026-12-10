@@ -13,14 +13,27 @@ async function main() {
   }
 
   const client = getPayeeFiberClient();
-  const testAmountShannons = "10000000000"; // 100 CKB
+  const nodeInfo = await client.nodeInfo();
+  const targetAsset = summary.defaultAsset;
+  const targetUdt =
+    targetAsset === "CKB"
+      ? null
+      : (nodeInfo.udt_cfg_infos.find(
+          (u) => u.name.trim().toUpperCase() === targetAsset
+        ) ?? null);
 
-  console.log("\nRunning non-destructive invoice lifecycle smoke check...");
+  const invoiceAssetLabel = targetUdt ? targetUdt.name : "CKB";
+  const testAmountSmallest = "20000000000"; // 200 units (8 decimals)
+
+  console.log(
+    `\nRunning non-destructive ${invoiceAssetLabel} invoice lifecycle smoke check...`
+  );
   const created = await client.newInvoice({
-    amount: decimalToHexQuantity(testAmountShannons),
+    amount: decimalToHexQuantity(testAmountSmallest),
     currency: summary.currency,
-    description: "FareFlow fiber:check diagnostic invoice",
+    description: `FareFlow fiber:check ${invoiceAssetLabel} diagnostic invoice`,
     expiry: decimalToHexQuantity(300n),
+    ...(targetUdt ? { udt_type_script: targetUdt.script } : {}),
   });
 
   const paymentHash = created.invoice.data.payment_hash;
@@ -46,7 +59,7 @@ async function main() {
   }
 
   console.log(
-    `Invoice lifecycle verified: created=${paymentHash}, amountShannons=${parsedAmount}, open->cancelled OK.`
+    `Invoice lifecycle verified (${invoiceAssetLabel}): created=${paymentHash}, amountSmallest=${parsedAmount}, open->cancelled OK.`
   );
 
   if (summary.actionRequired) {

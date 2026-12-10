@@ -11,6 +11,7 @@ export interface FiberConfig {
   payee: FiberNodeEndpointConfig;
   payer: FiberNodeEndpointConfig;
   currency: FiberCurrency;
+  defaultAsset: string;
   isDualNode: boolean;
 }
 
@@ -54,6 +55,9 @@ export function getFiberConfig(): FiberConfig {
     ? process.env.FIBER_PAYER_RPC_AUTH_TOKEN?.trim() || undefined
     : payeeToken;
 
+  const defaultAsset =
+    process.env.FIBER_DEFAULT_ASSET?.trim().toUpperCase() || "NGN";
+
   return {
     payee: {
       rpcUrl: payeeUrl,
@@ -66,6 +70,7 @@ export function getFiberConfig(): FiberConfig {
       timeoutMs,
     },
     currency: parseCurrency(process.env.FIBER_CURRENCY?.trim()),
+    defaultAsset,
     isDualNode: Boolean(payerUrlRaw && payerUrlRaw !== payeeUrl),
   };
 }

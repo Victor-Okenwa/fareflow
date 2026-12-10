@@ -207,6 +207,9 @@ export interface FiberReadinessSummary {
   version: string | null;
   pubkey: Pubkey | null;
   currency: FiberCurrency | null;
+  defaultAsset: string;
+  assetWhitelistedOnPayee: boolean;
+  assetWhitelistedOnPayer: boolean;
   peersCount: number;
   channelsCount: number;
   readyChannelsCount: number;
@@ -215,6 +218,10 @@ export interface FiberReadinessSummary {
   totalRemoteBalanceShannons: string;
   totalLocalBalanceCkb: string;
   totalRemoteBalanceCkb: string;
+  totalLocalAssetSmallest: string;
+  totalRemoteAssetSmallest: string;
+  totalLocalAssetFormatted: string;
+  totalRemoteAssetFormatted: string;
   configuredUdts: string[];
   isSingleNodeTopology: boolean;
   canCreateInvoices: boolean;
