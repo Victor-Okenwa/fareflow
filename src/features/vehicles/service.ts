@@ -6,14 +6,16 @@ import {
   type VehicleType,
 } from "@/lib/db/schema";
 import { parseDisplayUnitToSmallest } from "@/lib/fiber/hex";
-import { VEHICLE_CODE_PREFIX } from "./constants";
+import {
+  generateVehicleDisplayCode,
+  validateAndNormalizePlateNumber,
+} from "./constants";
 
 export interface UpsertDriverVehicleInput {
   vehicleId?: string;
   driverUserId: string;
   vehicleType: VehicleType;
   plateNumber: string;
-  displayCode?: string;
   routeLabel: string;
   defaultFareDisplay: string;
   isActive?: boolean;
@@ -44,41 +46,19 @@ export interface NearbyVehicleItem extends VehicleWithDevices {
   };
 }
 
-function normalizePlateNumber(raw: string): string {
-  return raw.trim().toUpperCase().replace(/\s+/g, "-");
-}
-
-function deriveDisplayCode(
-  rawDisplayCode: string | undefined,
-  vehicleType: VehicleType,
-  plateNumber: string
-): string {
-  const cleaned = rawDisplayCode?.trim().toUpperCase().replace(/\s+/g, "-");
-  if (cleaned) return cleaned;
-
-  const prefix = VEHICLE_CODE_PREFIX[vehicleType];
-  const digits = plateNumber.replace(/\D/g, "").slice(0, 3);
-  const suffix = digits || crypto.randomUUID().slice(0, 3).toUpperCase();
-  return `${prefix}-${suffix}`;
-}
-
 export async function upsertDriverVehicle(
   input: UpsertDriverVehicleInput,
   db: Database = defaultDb
 ): Promise<VehicleWithDevices> {
-  const plateNumber = normalizePlateNumber(input.plateNumber);
-  if (plateNumber.length < 4) {
-    throw new Error("Please enter a valid Enugu plate number (e.g. ENU-482-KK).");
-  }
+  const plateNumber = validateAndNormalizePlateNumber(input.plateNumber);
 
   const routeLabel = input.routeLabel.trim();
   if (!routeLabel) {
-    throw new Error("Please enter or select your Enugu route.");
+    throw new Error("Please enter or select your route.");
   }
 
   const defaultFare = parseDisplayUnitToSmallest(input.defaultFareDisplay, 8);
-  const displayCode = deriveDisplayCode(
-    input.displayCode,
+  const displayCode = generateVehicleDisplayCode(
     input.vehicleType,
     plateNumber
   );

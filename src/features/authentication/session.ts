@@ -1,6 +1,11 @@
+import { io } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { UserRoleType } from "@/lib/db/schema/users";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseServerClient,
+  hasSupabaseSessionCookie,
+} from "@/lib/supabase/server";
 import { getHomePathForRole } from "./role-routes";
 import {
   switchRoleForUser,
@@ -17,16 +22,28 @@ export type ApiRoleGuardResult =
   | { ok: false; status: 401 | 403; error: string };
 
 export async function getCurrentAuthContext(): Promise<AuthContext | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  await io();
 
-  if (!user) {
+  const cookieStore = await cookies();
+  if (!hasSupabaseSessionCookie(cookieStore.getAll())) {
     return null;
   }
 
-  return syncSupabaseUserToDb(user);
+  try {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !user) {
+      return null;
+    }
+
+    return syncSupabaseUserToDb(user);
+  } catch {
+    return null;
+  }
 }
 
 export async function requireAuthContext(): Promise<AuthenticatedContext> {

@@ -87,7 +87,7 @@ export function DriverLiveMonitor({
     new Set(initialVerifiedFares.map((f) => f.id))
   );
   const lastSinceRef = React.useRef<number>(
-    initialVerifiedFares[0]?.verifiedAtMs ?? Date.now()
+    initialVerifiedFares[0]?.verifiedAtMs ?? 0
   );
 
   const playConfirmationChime = React.useCallback(() => {
@@ -128,6 +128,9 @@ export function DriverLiveMonitor({
   }
 
   React.useEffect(() => {
+    if (lastSinceRef.current === 0) {
+      lastSinceRef.current = Date.now();
+    }
     let cancelled = false;
 
     async function pollConfirmations() {

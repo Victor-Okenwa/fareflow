@@ -30,7 +30,7 @@ async function PassengerHomeContent() {
     <div className="space-y-6">
       <div className="space-y-1">
         <p className="text-xs font-medium text-muted-foreground">
-          Enugu Mobility Wallet
+          Mobility Wallet
         </p>
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           Where to today, {firstName}?
@@ -58,8 +58,8 @@ async function PassengerHomeContent() {
         {recentTxs.length === 0 ? (
           <Card>
             <CardContent className="py-6 text-center text-xs text-muted-foreground">
-              No trips paid yet. Select a nearby Keke or bus above to pay a
-              fare.
+              No trips paid yet. Select a nearby Keke, bus, taxi, or Okada above
+              to pay a fare.
             </CardContent>
           </Card>
         ) : (

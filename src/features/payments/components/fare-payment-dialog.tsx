@@ -240,7 +240,7 @@ export function FarePaymentDialog({
               </span>
             </div>
             <p className="mt-2 text-xs font-medium text-foreground">
-              {vehicle.routeLabel ?? "Enugu Metro Route"}
+              {vehicle.routeLabel ?? "City Route"}
             </p>
             <p className="text-[11px] text-muted-foreground">
               Driver: {vehicle.driver.fullName}

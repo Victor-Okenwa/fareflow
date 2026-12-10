@@ -46,7 +46,7 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 - **Name:** FareFlow — *"Movement made effortless."*
 - **Category:** Mobility Payments & Merchant Management (Web app / Fintech / Web3).
-- **Target Market:** Enugu State, Nigeria commercial transport ecosystem (Keke tricycles, buses, motor parks, filling stations across Enugu State — exclusively use Enugu State locations, routes, and plate formats across UI, seed data, tests, and docs; never locations outside Enugu State) — solving cash shortages, delayed bank transfers, fake transfer screenshots, manual station reconciliation, and pump-to-payment mismatches.
+- **Target Market:** Launching first in Enugu State, Nigeria commercial transport ecosystem (Keke tricycles, buses, taxis, Okadas, motor parks, filling stations) with future multi-state expansion in mind — use Enugu State locations, routes, and plate formats for seed data and realistic presets (never locations outside Enugu for initial launch data), **without** hardcoding `"Enugu"` into UI field names, headings, or generic app copy. Solving cash shortages, delayed bank transfers, fake transfer screenshots, manual station reconciliation, and pump-to-payment mismatches.
 - **Core Rule:** Everyday users (passengers, Keke drivers, cashiers) must experience a familiar, fast mobile payment app with **zero exposed crypto/blockchain jargon** (`channel`, `preimage`, `HTLC`, etc.).
 - **Hackathon:** *Show Me the Use Case: Fiber Network Product Hackathon* (Nervos Community Catalyst, Dec 4–18, 2026, CKBoost). Functional demos required; clearly separate **live Fiber settlement** from **simulated BLE discovery** and **simulated Wokwi hardware**.
 
@@ -56,7 +56,7 @@ FareFlow is **one unified Next.js application** with role-tailored, mobile-first
 
 - **Roles (`USER_ROLES`):** `passenger`, `driver`, `station_cashier`, `station_manager` (plus future P2 `fleet`).
 - **Flow 1 — Passenger → Driver (`P0`):**
-  1. Passenger discovers nearby registered vehicles (simulated BLE beacon + visual `displayCode` e.g. `KK-42` + plate number to prevent mis-selection).
+  1. Passenger discovers nearby registered vehicles (simulated BLE beacon + auto-generated visual `displayCode` e.g. `KK-482KK` + plate number to prevent mis-selection).
   2. Passenger confirms fare and initiates a **real Fiber payment**.
   3. Backend executes/verifies via Fiber node RPC before marking `succeeded` (never trust frontend payment status).
   4. Driver receives trusted visual + audible confirmation (and simulated Wokwi beacon alert).
@@ -88,7 +88,7 @@ Single Next.js repository using the **App Router** (NO monorepo, NO TurboRepo, N
 
 - **Milestone Tracking (`MILESTONE.md`):** Always use `MILESTONE.md` as the single source of truth to track where we are, decide what comes next, and check off (`[x]`) items as milestones are completed.
 - **Priorities:** **P0** (Auth/multi-role sessions, `src/lib/fiber/` real RPC integration, verified Passenger → Driver flow) → **P1** (Simulated BLE & Wokwi beacon, Driver → Station QR fuel flow, station dashboard & partial refunds) → **P2** (Fleet, advanced reports, subscriptions).
-- **DB Commands:** `bun run db:generate`, `bun run db:migrate`, `bun run db:push`, `bun run db:studio`, `bun run db:seed` (4 demo users: Tunde, multi-role Emeka + Keke `ENU-482-KK` / `KK-42` + `BLE-KEKE-042`, Amina & Chidi at **FareFlow Demo Station — New Haven** with `FF-NHV-P1`, `FF-NHV-P2`, `BLE-STN-NHV-01`).
+- **DB Commands:** `bun run db:generate`, `bun run db:migrate`, `bun run db:push`, `bun run db:studio`, `bun run db:seed` (4 demo users: Tunde, multi-role Emeka + Keke `ENU-482-KK` / `KK-482KK` + `BLE-KEKE-042`, Amina & Chidi at **FareFlow Demo Station — New Haven** with `FF-NHV-P1`, `FF-NHV-P2`, `BLE-STN-NHV-01`).
 - **Non-login shell PATH:** Always prepend `export VOLTA_HOME="$HOME/.volta" && export PATH="$HOME/.local/bin:$VOLTA_HOME/bin:$HOME/.nvm/versions/node/v24.10.0/bin:$PATH"` when running `bun` or `next build` so `node` v24.10.0 is resolved (without `node` on `PATH`, Bun tries to run `next build` under its own runtime and fails on `app-page-turbo.runtime.prod.js`).
 - **Package Installs:** Use `bun add --network-concurrency=2 <pkg>` sequentially for large binary packages to avoid tarball truncation.
 - **Typecheck Order:** `tsconfig.json` uses `"target": "ES2022"` for native `BigInt` literals. After `rm -rf .next`, run `bun run build` (or `bunx next typegen`) before `bunx tsc --noEmit` so `.next/types` (`LayoutProps`, etc.) exists. If changing `tsconfig.json` compiler options, delete `.next/cache/.tsbuildinfo` before re-running `bun run build`.

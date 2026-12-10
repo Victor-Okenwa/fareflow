@@ -21,7 +21,12 @@ import { VEHICLE_TYPES, type VehicleType } from "@/lib/db/schema/vehicles";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
 import { cn } from "@/lib/utils";
 import { upsertDriverVehicleAction } from "../actions";
-import { ENUGU_POPULAR_ROUTES, VEHICLE_TYPE_LABELS } from "../constants";
+import {
+  POPULAR_ROUTES,
+  previewVehicleDisplayCode,
+  VEHICLE_CODE_PREFIX,
+  VEHICLE_TYPE_LABELS,
+} from "../constants";
 import type { VehicleWithDevices } from "../service";
 
 export function VehicleSetupDialog({
@@ -37,9 +42,20 @@ export function VehicleSetupDialog({
   const [vehicleType, setVehicleType] = React.useState<VehicleType>(
     existingVehicle?.vehicleType ?? "keke"
   );
-  const [routeLabel, setRouteLabel] = React.useState(
-    existingVehicle?.routeLabel ?? ENUGU_POPULAR_ROUTES[0]
+  const [plateNumber, setPlateNumber] = React.useState(
+    existingVehicle?.plateNumber ?? ""
   );
+  const [routeLabel, setRouteLabel] = React.useState(
+    existingVehicle?.routeLabel ?? POPULAR_ROUTES[0]
+  );
+
+  React.useEffect(() => {
+    if (open) {
+      setVehicleType(existingVehicle?.vehicleType ?? "keke");
+      setPlateNumber(existingVehicle?.plateNumber ?? "");
+      setRouteLabel(existingVehicle?.routeLabel ?? POPULAR_ROUTES[0]);
+    }
+  }, [existingVehicle, open]);
 
   const [state, formAction, isPending] = React.useActionState(
     upsertDriverVehicleAction,
@@ -53,12 +69,17 @@ export function VehicleSetupDialog({
       toast.success(
         existingVehicle ? "Vehicle updated" : "Vehicle registered",
         {
-          description: "Passengers in Enugu can now discover your vehicle.",
+          description: "Nearby passengers can now discover your vehicle.",
         }
       );
       setOpen(false);
     }
   }, [existingVehicle, state]);
+
+  const computedCode = previewVehicleDisplayCode(vehicleType, plateNumber);
+  const trimmedPlate = plateNumber.trim();
+  const missingDashWarning =
+    trimmedPlate.length > 0 && !trimmedPlate.includes("-");
 
   const defaultFareValue = existingVehicle
     ? formatSmallestUnit(existingVehicle.defaultFare, 8)
@@ -73,7 +94,9 @@ export function VehicleSetupDialog({
       <DialogTrigger
         render={
           <Button
-            variant={triggerVariant ?? (existingVehicle ? "outline" : "default")}
+            variant={
+              triggerVariant ?? (existingVehicle ? "outline" : "default")
+            }
             size="sm"
             className="gap-1.5"
           />
@@ -92,11 +115,11 @@ export function VehicleSetupDialog({
           <DialogTitle>
             {existingVehicle
               ? `Edit ${existingVehicle.displayCode}`
-              : "Register Enugu Transport Vehicle"}
+              : "Register Transport Vehicle"}
           </DialogTitle>
           <DialogDescription>
-            Passengers use your visual code and plate number to confirm they
-            are paying the right driver.
+            Passengers use your auto-generated short code and plate number to
+            confirm they are paying the right driver.
           </DialogDescription>
         </DialogHeader>
 
@@ -115,13 +138,16 @@ export function VehicleSetupDialog({
                   type="button"
                   onClick={() => setVehicleType(vt)}
                   className={cn(
-                    "rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors",
+                    "flex items-center justify-between rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition-colors",
                     vehicleType === vt
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border bg-card text-foreground hover:bg-muted"
                   )}
                 >
-                  {VEHICLE_TYPE_LABELS[vt]}
+                  <span>{VEHICLE_TYPE_LABELS[vt]}</span>
+                  <span className="font-mono text-[10px] opacity-75">
+                    {VEHICLE_CODE_PREFIX[vt]}
+                  </span>
                 </button>
               ))}
             </div>
@@ -129,31 +155,51 @@ export function VehicleSetupDialog({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <Label htmlFor="veh-plate">Enugu Plate Number</Label>
+              <Label htmlFor="veh-plate">Plate Number</Label>
               <Input
                 id="veh-plate"
                 name="plateNumber"
-                defaultValue={existingVehicle?.plateNumber ?? ""}
-                placeholder="e.g. ENU-482-KK"
-                className="h-9 uppercase"
+                value={plateNumber}
+                onChange={(e) => setPlateNumber(e.target.value.toUpperCase())}
+                placeholder="e.g. ENU-482-AA"
+                pattern=".*-.*"
+                title="Plate number must include at least one dash (e.g. ENU-482-AA)"
+                aria-invalid={missingDashWarning}
+                className="h-9 font-mono uppercase"
                 required
               />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="veh-code">Short Code</Label>
-              <Input
-                id="veh-code"
-                name="displayCode"
-                defaultValue={existingVehicle?.displayCode ?? ""}
-                placeholder="e.g. KK-42"
-                className="h-9 uppercase"
-              />
+              <Label htmlFor="veh-code-preview">Short Code (Auto)</Label>
+              <div
+                id="veh-code-preview"
+                aria-live="polite"
+                className={cn(
+                  "flex h-9 items-center rounded-md border px-3 font-mono text-xs font-bold",
+                  computedCode
+                    ? "border-secondary/20 bg-secondary text-secondary-foreground"
+                    : "border-dashed border-border bg-muted/50 text-muted-foreground"
+                )}
+              >
+                {computedCode ?? `${VEHICLE_CODE_PREFIX[vehicleType]}-...`}
+              </div>
             </div>
           </div>
 
+          {missingDashWarning ? (
+            <p className="text-[11px] font-medium text-destructive">
+              Include at least one dash in the plate number (e.g. ENU-482-AA).
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted-foreground">
+              Short code uses your vehicle prefix + characters after the first
+              dash.
+            </p>
+          )}
+
           <div className="space-y-1.5">
-            <Label htmlFor="veh-route">Enugu Route</Label>
+            <Label htmlFor="veh-route">Route</Label>
             <Input
               id="veh-route"
               name="routeLabel"
@@ -164,7 +210,7 @@ export function VehicleSetupDialog({
               required
             />
             <div className="flex flex-wrap gap-1 pt-0.5">
-              {ENUGU_POPULAR_ROUTES.slice(0, 4).map((route) => (
+              {POPULAR_ROUTES.slice(0, 4).map((route) => (
                 <button
                   key={route}
                   type="button"
@@ -206,7 +252,10 @@ export function VehicleSetupDialog({
           ) : null}
 
           <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isPending}>
+            <Button
+              type="submit"
+              disabled={isPending || (trimmedPlate.length > 0 && !computedCode)}
+            >
               {isPending ? (
                 <>
                   <Spinner className="size-3.5" />

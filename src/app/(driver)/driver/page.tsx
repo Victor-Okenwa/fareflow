@@ -33,9 +33,9 @@ async function DriverHomeContent() {
       {!primaryVehicle ? (
         <Card className="border-primary/30 bg-primary/5">
           <CardHeader>
-            <CardTitle>Register Your Enugu Vehicle</CardTitle>
+            <CardTitle>Register Your Vehicle</CardTitle>
             <CardDescription>
-              Add your Keke, bus, or shuttle so passengers in Enugu can find
+              Add your Keke, bus, taxi, or Okada so nearby passengers can match
               your short code and pay fares digitally.
             </CardDescription>
           </CardHeader>
@@ -61,7 +61,7 @@ async function DriverHomeContent() {
                 ) : null}
               </div>
               <p className="truncate text-xs text-muted-foreground">
-                {primaryVehicle.routeLabel ?? "Enugu City Route"} ·{" "}
+                {primaryVehicle.routeLabel ?? "City Route"} ·{" "}
                 {formatSmallestUnit(primaryVehicle.defaultFare, 8)}{" "}
                 {primaryVehicle.asset}
               </p>

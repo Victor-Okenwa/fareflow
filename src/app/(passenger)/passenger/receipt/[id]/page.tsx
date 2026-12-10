@@ -128,7 +128,7 @@ async function ReceiptContent({
                 <div className="flex justify-between gap-4">
                   <span className="text-muted-foreground">Route</span>
                   <span className="text-right font-medium text-foreground">
-                    {tx.vehicle.routeLabel ?? "Enugu Route"}
+                    {tx.vehicle.routeLabel ?? "Standard Route"}
                   </span>
                 </div>
               </>

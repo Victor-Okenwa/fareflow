@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
+import { supabaseServerFetch } from "@/lib/supabase/server-fetch";
 
 const PROTECTED_PREFIXES = [
   "/passenger",
@@ -15,12 +16,41 @@ function isProtectedPath(pathname: string): boolean {
   );
 }
 
-export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+function hasSessionCookie(
+  cookieList: ReadonlyArray<{ name: string }>
+): boolean {
+  return cookieList.some(
+    (cookie) =>
+      cookie.name.startsWith("sb-") && !cookie.name.includes("code-verifier")
+  );
+}
 
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Never intercept the OAuth / email confirmation code exchange callback
+  if (pathname.startsWith("/auth/callback")) {
+    return NextResponse.next({ request });
+  }
+
+  // Fast-path when visitor has no Supabase session cookie (avoids external network calls on /login, /register, /)
+  if (!hasSessionCookie(request.cookies.getAll())) {
+    if (isProtectedPath(pathname)) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next({ request });
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
   const { url, anonKey } = getSupabaseConfig();
 
   const supabase = createServerClient(url, anonKey, {
+    global: {
+      fetch: supabaseServerFetch,
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -37,12 +67,18 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let isAuthenticated = false;
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticated = Boolean(user);
+  } catch {
+    // Allow downstream route/action to handle transient network hiccups without hanging proxy
+    return supabaseResponse;
+  }
 
-  const { pathname } = request.nextUrl;
-  if (!user && isProtectedPath(pathname)) {
+  if (!isAuthenticated && isProtectedPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
@@ -54,6 +90,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|assets/|api/fiber/status|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|auth/callback|assets/|api/fiber/status|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

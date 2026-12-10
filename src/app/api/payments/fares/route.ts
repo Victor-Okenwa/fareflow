@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     });
 
     const amountSmallest = parseDisplayUnitToSmallest(amountDisplay, 8);
-    const description = `FareFlow Enugu fare: ${vehicle.displayCode} (${vehicle.plateNumber})`;
+    const description = `FareFlow fare: ${vehicle.displayCode} (${vehicle.plateNumber})`;
 
     if (mode === "invoice") {
       const { transaction, created } = await createPaymentInvoice({

@@ -2,7 +2,7 @@ import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { stations } from "./stations";
 import { users } from "./users";
 
-export const VEHICLE_TYPES = ["keke", "bus", "taxi", "shuttle"] as const;
+export const VEHICLE_TYPES = ["keke", "bus", "taxi", "okada"] as const;
 export type VehicleType = (typeof VEHICLE_TYPES)[number];
 
 export const DEVICE_TYPES = ["vehicle_beacon", "station_beacon"] as const;

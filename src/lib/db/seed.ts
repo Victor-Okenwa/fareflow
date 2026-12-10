@@ -1,5 +1,6 @@
 import { scryptSync } from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
+import { generateVehicleDisplayCode } from "@/features/vehicles/constants";
 import {
   client,
   db,
@@ -177,14 +178,22 @@ async function seed() {
       },
     });
 
+  // Migrate any legacy 'shuttle' vehicle rows to 'okada'
+  await db.run(
+    sql`UPDATE vehicles SET vehicle_type = 'okada' WHERE vehicle_type = 'shuttle'`
+  );
+
+  const demoKekePlate = "ENU-482-KK";
+  const demoKekeCode = generateVehicleDisplayCode("keke", demoKekePlate);
+
   await db
     .insert(vehicles)
     .values({
       id: "demo-vehicle-keke-42",
       driverUserId: "demo-user-emeka",
       vehicleType: "keke",
-      plateNumber: "ENU-482-KK",
-      displayCode: "KK-42",
+      plateNumber: demoKekePlate,
+      displayCode: demoKekeCode,
       routeLabel: "Ogbete Main Market → New Haven",
       // 100 CKB in shannons (1 CKB = 100,000,000 shannons)
       defaultFare: "10000000000",
@@ -196,8 +205,8 @@ async function seed() {
     .onConflictDoUpdate({
       target: vehicles.id,
       set: {
-        plateNumber: "ENU-482-KK",
-        displayCode: "KK-42",
+        plateNumber: demoKekePlate,
+        displayCode: demoKekeCode,
         routeLabel: "Ogbete Main Market → New Haven",
         defaultFare: "10000000000",
         isActive: true,
@@ -277,7 +286,7 @@ async function seed() {
     });
 
   console.log(
-    "Enugu demo seed complete (4 demo users, 1 multi-role driver, 1 Keke ENU-482-KK / KK-42 + simulated beacon, 1 New Haven demo station + 2 pumps + simulated beacon)."
+    `Demo seed complete (4 demo users, 1 multi-role driver, 1 Keke ${demoKekePlate} / ${demoKekeCode} + simulated beacon, 1 New Haven demo station + 2 pumps + simulated beacon).`
   );
 }
 

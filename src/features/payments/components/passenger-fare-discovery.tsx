@@ -48,11 +48,11 @@ export function PassengerFareDiscovery({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-foreground">
-            Nearby Vehicles in Enugu
+            Nearby Vehicles
           </h2>
           <p className="text-[11px] text-muted-foreground">
-            Match the short code &amp; plate number on your Keke or bus before
-            paying.
+            Match the short code &amp; plate number on your Keke, bus, taxi, or
+            Okada before paying.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 text-[10px] font-medium text-teal-700">
@@ -71,7 +71,7 @@ export function PassengerFareDiscovery({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search code (KK-42), plate (ENU-...), or Enugu route"
+          placeholder="Search short code (KK-482KK), plate, or route"
           className="h-10 bg-background pl-9"
         />
       </div>
@@ -81,7 +81,7 @@ export function PassengerFareDiscovery({
           <CardContent className="py-8 text-center text-xs text-muted-foreground">
             {vehicles.length === 0
               ? "No active vehicles registered yet. Drivers can register a vehicle from Driver mode."
-              : "No Enugu vehicles matched your search."}
+              : "No vehicles matched your search."}
           </CardContent>
         </Card>
       ) : (
@@ -118,7 +118,7 @@ export function PassengerFareDiscovery({
                     </div>
 
                     <p className="truncate text-xs font-medium text-foreground">
-                      {vehicle.routeLabel ?? "Enugu City Route"}
+                      {vehicle.routeLabel ?? "City Route"}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       Driver: {firstName} · Standard fare{" "}

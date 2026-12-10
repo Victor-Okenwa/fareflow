@@ -7,6 +7,10 @@ import {
   validateVehicleForFarePayment,
 } from "@/features/transactions/queries";
 import {
+  generateVehicleDisplayCode,
+  validateAndNormalizePlateNumber,
+} from "@/features/vehicles/constants";
+import {
   getNearbyActiveVehicles,
   upsertDriverVehicle,
 } from "@/features/vehicles/service";
@@ -21,19 +25,19 @@ async function createTestDb() {
   const now = new Date();
   await db.insert(users).values([
     {
-      id: "enugu-driver-1",
+      id: "driver-1",
       fullName: "Emeka Okafor",
       phone: "+2348010000101",
-      email: "emeka@enugu.ng",
+      email: "emeka@fareflow.ng",
       passwordHash: null,
       createdAt: now,
       updatedAt: now,
     },
     {
-      id: "enugu-passenger-1",
+      id: "passenger-1",
       fullName: "Adaeze Eze",
       phone: "+2348010000102",
-      email: "adaeze@enugu.ng",
+      email: "adaeze@fareflow.ng",
       passwordHash: null,
       createdAt: now,
       updatedAt: now,
@@ -43,41 +47,81 @@ async function createTestDb() {
   return { db, client };
 }
 
-describe("Stage 1 Enugu vehicle registration and fare flow", () => {
+describe("Stage 1 vehicle registration, short-code generation, and fare flow", () => {
   let testDb: Awaited<ReturnType<typeof createTestDb>>;
 
   beforeEach(async () => {
     testDb = await createTestDb();
   });
 
-  it("registers an Enugu vehicle and auto-provisions a simulated BLE beacon", async () => {
+  it("auto-generates short codes for Keke (KK), Bus (BS), Taxi (TX), and Okada (OK) from characters after the first dash", () => {
+    expect(generateVehicleDisplayCode("keke", "ENU-482-KK")).toBe("KK-482KK");
+    expect(generateVehicleDisplayCode("bus", "NSK-104-BC")).toBe("BS-104BC");
+    expect(generateVehicleDisplayCode("taxi", "UDI-77-QA")).toBe("TX-77QA");
+    expect(generateVehicleDisplayCode("okada", "AGB-905-M")).toBe("OK-905M");
+    expect(generateVehicleDisplayCode("keke", " enu - 42 ")).toBe("KK-42");
+  });
+
+  it("enforces at least one dash in plate numbers with characters before and after", () => {
+    expect(() => validateAndNormalizePlateNumber("ENU 714 KK")).toThrow(
+      /at least one dash/i
+    );
+    expect(() => validateAndNormalizePlateNumber("ENU714KK")).toThrow(
+      /at least one dash/i
+    );
+    expect(() => validateAndNormalizePlateNumber("-714-KK")).toThrow(
+      /before and after/i
+    );
+    expect(() => validateAndNormalizePlateNumber("ENU---")).toThrow(
+      /before and after/i
+    );
+  });
+
+  it("registers a vehicle with auto-generated short code and provisions a simulated BLE beacon", async () => {
     const vehicle = await upsertDriverVehicle(
       {
-        driverUserId: "enugu-driver-1",
-        vehicleType: "keke",
-        plateNumber: "enu 714 kk",
-        displayCode: "kk-14",
+        driverUserId: "driver-1",
+        vehicleType: "okada",
+        plateNumber: "enu - 714 - ok",
         routeLabel: "Abakpa Nike → Old Park",
         defaultFareDisplay: "100",
       },
       testDb.db
     );
 
-    expect(vehicle.plateNumber).toBe("ENU-714-KK");
-    expect(vehicle.displayCode).toBe("KK-14");
+    expect(vehicle.plateNumber).toBe("ENU-714-OK");
+    expect(vehicle.displayCode).toBe("OK-714OK");
     expect(vehicle.defaultFare).toBe("10000000000");
     expect(vehicle.devices.length).toBe(1);
     expect(vehicle.devices[0]?.isSimulated).toBe(true);
-    expect(vehicle.devices[0]?.deviceCode).toContain("BLE-KK14");
+    expect(vehicle.devices[0]?.deviceCode).toContain("BLE-OK714OK");
   });
 
-  it("discovers nearby Enugu vehicles and filters by code, plate, or route", async () => {
+  it("rejects vehicle registration when plate number has no dash", async () => {
+    let rejected = false;
+    try {
+      await upsertDriverVehicle(
+        {
+          driverUserId: "driver-1",
+          vehicleType: "keke",
+          plateNumber: "ENU 714 KK",
+          routeLabel: "Abakpa Nike → Old Park",
+          defaultFareDisplay: "100",
+        },
+        testDb.db
+      );
+    } catch {
+      rejected = true;
+    }
+    expect(rejected).toBe(true);
+  });
+
+  it("discovers nearby vehicles and filters by auto-generated code, plate, or route", async () => {
     await upsertDriverVehicle(
       {
-        driverUserId: "enugu-driver-1",
+        driverUserId: "driver-1",
         vehicleType: "keke",
         plateNumber: "ENU-482-KK",
-        displayCode: "KK-42",
         routeLabel: "Ogbete Main Market → New Haven",
         defaultFareDisplay: "100",
       },
@@ -85,7 +129,7 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
     );
 
     const byCode = await getNearbyActiveVehicles(
-      { searchQuery: "kk-42" },
+      { searchQuery: "kk-482kk" },
       testDb.db
     );
     const byRoute = await getNearbyActiveVehicles(
@@ -105,10 +149,9 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
   it("blocks a driver from paying their own vehicle", async () => {
     const vehicle = await upsertDriverVehicle(
       {
-        driverUserId: "enugu-driver-1",
+        driverUserId: "driver-1",
         vehicleType: "keke",
         plateNumber: "ENU-482-KK",
-        displayCode: "KK-42",
         routeLabel: "Ogbete Main Market → New Haven",
         defaultFareDisplay: "100",
       },
@@ -118,7 +161,7 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
     let threwSelf = false;
     try {
       await validateVehicleForFarePayment(
-        { vehicleId: vehicle.id, payerUserId: "enugu-driver-1" },
+        { vehicleId: vehicle.id, payerUserId: "driver-1" },
         testDb.db
       );
     } catch {
@@ -127,7 +170,7 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
     expect(threwSelf).toBe(true);
 
     const allowed = await validateVehicleForFarePayment(
-      { vehicleId: vehicle.id, payerUserId: "enugu-passenger-1" },
+      { vehicleId: vehicle.id, payerUserId: "passenger-1" },
       testDb.db
     );
     expect(allowed.id).toBe(vehicle.id);
@@ -136,10 +179,9 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
   it("returns only backend-verified succeeded fares and computes BigInt today/total sums", async () => {
     const vehicle = await upsertDriverVehicle(
       {
-        driverUserId: "enugu-driver-1",
+        driverUserId: "driver-1",
         vehicleType: "keke",
         plateNumber: "ENU-482-KK",
-        displayCode: "KK-42",
         routeLabel: "Ogbete Main Market → New Haven",
         defaultFareDisplay: "100",
       },
@@ -156,8 +198,8 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
       {
         id: "tx-pending",
         idempotencyKey: "k-pending",
-        payerUserId: "enugu-passenger-1",
-        recipientUserId: "enugu-driver-1",
+        payerUserId: "passenger-1",
+        recipientUserId: "driver-1",
         purpose: "transport_fare",
         destinationType: "vehicle",
         vehicleId: vehicle.id,
@@ -171,8 +213,8 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
       {
         id: "tx-failed",
         idempotencyKey: "k-failed",
-        payerUserId: "enugu-passenger-1",
-        recipientUserId: "enugu-driver-1",
+        payerUserId: "passenger-1",
+        recipientUserId: "driver-1",
         purpose: "transport_fare",
         destinationType: "vehicle",
         vehicleId: vehicle.id,
@@ -186,8 +228,8 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
       {
         id: "tx-yesterday-ok",
         idempotencyKey: "k-yesterday",
-        payerUserId: "enugu-passenger-1",
-        recipientUserId: "enugu-driver-1",
+        payerUserId: "passenger-1",
+        recipientUserId: "driver-1",
         purpose: "transport_fare",
         destinationType: "vehicle",
         vehicleId: vehicle.id,
@@ -201,8 +243,8 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
       {
         id: "tx-today-ok",
         idempotencyKey: "k-today",
-        payerUserId: "enugu-passenger-1",
-        recipientUserId: "enugu-driver-1",
+        payerUserId: "passenger-1",
+        recipientUserId: "driver-1",
         purpose: "transport_fare",
         destinationType: "vehicle",
         vehicleId: vehicle.id,
@@ -217,7 +259,7 @@ describe("Stage 1 Enugu vehicle registration and fare flow", () => {
 
     const res = await getDriverVerifiedConfirmations(
       {
-        driverUserId: "enugu-driver-1",
+        driverUserId: "driver-1",
         startOfDayMs: startOfToday.getTime(),
       },
       testDb.db

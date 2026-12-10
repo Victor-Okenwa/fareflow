@@ -21,7 +21,6 @@ export async function upsertDriverVehicleAction(
     const vehicleIdRaw = String(formData.get("vehicleId") ?? "").trim();
     const vehicleTypeRaw = String(formData.get("vehicleType") ?? "keke").trim();
     const plateNumber = String(formData.get("plateNumber") ?? "");
-    const displayCode = String(formData.get("displayCode") ?? "");
     const routeLabel = String(formData.get("routeLabel") ?? "");
     const defaultFareDisplay = String(formData.get("defaultFareDisplay") ?? "");
 
@@ -34,7 +33,6 @@ export async function upsertDriverVehicleAction(
       driverUserId: ctx.user.id,
       vehicleType: vehicleTypeRaw as VehicleType,
       plateNumber,
-      displayCode: displayCode || undefined,
       routeLabel,
       defaultFareDisplay,
     });

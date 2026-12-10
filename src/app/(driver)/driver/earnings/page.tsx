@@ -57,7 +57,7 @@ async function DriverEarningsContent() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <div>
-            <CardTitle>Registered Enugu Vehicles</CardTitle>
+            <CardTitle>Registered Vehicles</CardTitle>
             <CardDescription>
               Manage your vehicles and simulated BLE discovery beacons.
             </CardDescription>

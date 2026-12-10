@@ -8,7 +8,7 @@
 
 ## 1. Problem & Product Mission
 
-FareFlow connects **passengers**, **commercial drivers** (Keke tricycles, buses, taxis, shuttles), **filling stations**, and (in P2) **fleet operators** in the Nigerian transportation ecosystem through fast, verifiable digital payments powered by **Fiber Network** and **Nervos CKB**.
+FareFlow connects **passengers**, **commercial drivers** (Keke tricycles, buses, taxis, Okadas), **filling stations**, and (in P2) **fleet operators** in the Nigerian transportation ecosystem (launching with Enugu State first, built to expand across states) through fast, verifiable digital payments powered by **Fiber Network** and **Nervos CKB**.
 
 ### Real-World Problems Addressed
 - **Passengers:** Insufficient physical cash, opaque fares, drivers refusing bank transfers, slow/unreliable payment confirmation.
@@ -81,7 +81,7 @@ public/assets/brand/ # Brand SVG & visual assets
 - **11 Core Tables (`src/lib/db/schema/`):**
   - `users.ts`: `users`, `user_roles` (`passenger`, `driver`, `station_cashier`, `station_manager`, optional `station_id`), `sessions` (`active_role`), `driver_profiles`
   - `stations.ts`: `stations`, `pumps` (unique `qr_code`, `fuel_type`: `PMS | AGO | DPK`)
-  - `vehicles.ts`: `vehicles` (`vehicle_type`: `keke | bus | taxi | shuttle`, short `display_code` like `KK-42`), `devices` (`vehicle_beacon | station_beacon`, `is_simulated` boolean)
+  - `vehicles.ts`: `vehicles` (`vehicle_type`: `keke | bus | taxi | okada`, auto-generated short `display_code` like `KK-482KK` from vehicle prefix + plate characters after first dash), `devices` (`vehicle_beacon | station_beacon`, `is_simulated` boolean)
   - `transactions.ts`:
     - `transactions` (`idempotency_key`, `purpose`, `destination_type`, `status`: `pending | processing | succeeded | failed | expired`, `fiber_payment_hash`, `fiber_invoice`, `fiber_preimage`, `verified_at`)
     - `fuel_transactions` (`lifecycle_status`: `initiated | dispensing | dispensed | paid | reconciled | cancelled` — supports paying before, during, or after fueling)
@@ -93,7 +93,7 @@ public/assets/brand/ # Brand SVG & visual assets
 | ID | Name | Phone | Roles | Assets / Scope |
 |---|---|---|---|---|
 | `demo-user-tunde` | Tunde Adeyemi | `+2348010000001` | `passenger` | Demo passenger |
-| `demo-user-emeka` | Emeka Okafor | `+2348010000002` | `driver`, `passenger` | Keke `ENU-482-KK` (`KK-42`, `Ogbete Main Market → New Haven`, `100 CKB`), simulated beacon `BLE-KEKE-042` |
+| `demo-user-emeka` | Emeka Okafor | `+2348010000002` | `driver`, `passenger` | Keke `ENU-482-KK` (`KK-482KK`, `Ogbete Main Market → New Haven`, `100 CKB`), simulated beacon `BLE-KEKE-042` |
 | `demo-user-amina` | Amina Bello | `+2348010000003` | `station_manager` | Owns **FareFlow Demo Station — New Haven** (`demo-station-newhaven`, Enugu), Pump 1 (`PMS`, `FF-NHV-P1`), Pump 2 (`AGO`, `FF-NHV-P2`), beacon `BLE-STN-NHV-01` |
 | `demo-user-chidi` | Chidi Nwosu | `+2348010000004` | `station_cashier` | Cashier scoped to `demo-station-newhaven` |
 
@@ -121,6 +121,6 @@ public/assets/brand/ # Brand SVG & visual assets
 - [x] **Category 1 (M1.1–M1.3) — Platform Foundation, DB & Memory:** `src/` migration, Brand/UI tokens, Drizzle SQLite/Turso schema (`0000_lying_korvac.sql`), idempotent demo seed, `AGENTS.md`, `PROJECT_CONTEXT.md`, and `MILESTONE.md`.
 - [x] **Category 2 (M2.1–M2.3) — Fiber Network Payment Rail (`src/lib/fiber/`, `src/features/payments/`):** Local Fiber `v0.10.1` RPC client (`http://localhost:8227`, `Fibt`, `CKB` + `RUSD`), `/api/fiber/status`, `bun run fiber:check`, idempotent payment orchestrator, and 7 passing unit/integration tests.
 - [x] **Category 3 (M3.1–M3.2) — Auth, Multi-Role Sessions & Role-Tailored UX:** Supabase Auth (Email + Password & Google OAuth via `@supabase/ssr` & `src/proxy.ts`), Drizzle `users.supabase_id` sync (`0001_lying_tyger_tiger.sql`), `/onboarding`, `RoleSwitcherMenu`, and Passenger / Driver / Station mobile-first shells.
-- [~] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** `M4.1`–`M4.2` Passenger → Driver Enugu fare flow, vehicle registration, receipts & driver live Web Audio alerts completed; `M4.3`–`M4.4` Driver → Station QR fuel flow & partial refunds next.
+- [~] **Category 4 — Core Mobility Payment Flows (`P0` → `P1`):** `M4.1`–`M4.2` Passenger → Driver fare flow, vehicle registration (auto short-code & plate dash validation), receipts & driver live Web Audio alerts completed; `M4.3`–`M4.4` Driver → Station QR fuel flow & partial refunds next.
 - [ ] **Category 5 — Discovery, Wokwi Hardware & Simulation Testing (`P1`):** Simulated BLE discovery, Wokwi ESP32 + OLED + Buzzer + LED circuit/firmware, software-to-Wokwi bridge, and S1–S6 test matrix.
 - [ ] **Category 6 — Testing, Deployment & Hackathon Submission:** End-to-end invariant checks, Turso + Vercel deploy, README breakdown, and demo video.

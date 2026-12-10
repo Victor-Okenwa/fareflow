@@ -45,7 +45,7 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 ### M1.2 Database Foundation (SQLite + Turso-Ready Drizzle ORM)
 - [x] Install `drizzle-orm`, `@libsql/client`, and `drizzle-kit`; configure `drizzle.config.ts` and `next.config.ts` (`serverExternalPackages: ["@libsql/client"]`).
 - [x] Implement 11-table P0/P1 modular schema under `src/lib/db/schema/` (`users`, `user_roles`, `sessions`, `driver_profiles`, `stations`, `pumps`, `vehicles`, `devices`, `transactions`, `fuel_transactions`, `refunds`) storing amounts as `text` smallest-unit integer strings for `BigInt` math.
-- [x] Generate migration `drizzle/0000_lying_korvac.sql`, run `db:migrate`, and implement idempotent demo seed (`src/lib/db/seed.ts`) with Tunde, multi-role Emeka + Keke `ENU-482-KK` (`KK-42`, `BLE-KEKE-042`), Amina, Chidi, and **FareFlow Demo Station — New Haven** (`FF-NHV-P1`, `FF-NHV-P2`, `BLE-STN-NHV-01`).
+- [x] Generate migration `drizzle/0000_lying_korvac.sql`, run `db:migrate`, and implement idempotent demo seed (`src/lib/db/seed.ts`) with Tunde, multi-role Emeka + Keke `ENU-482-KK` (`KK-482KK`, `BLE-KEKE-042`), Amina, Chidi, and **FareFlow Demo Station — New Haven** (`FF-NHV-P1`, `FF-NHV-P2`, `BLE-STN-NHV-01`).
 - **Done Criteria:** `db:generate`, `db:migrate`, double `db:seed`, and Drizzle relational queries verified with zero errors.
 
 ### M1.3 Persistent Project Memory & Documentation
@@ -102,7 +102,7 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 
 ### M4.1 Passenger → Driver Fare Payment Flow (`P0`)
 - [x] **Deliverables:** `src/app/(passenger)/`, `src/features/vehicles/`, `src/app/api/payments/`
-- [x] Display nearby discovered vehicles with `displayCode` (e.g. `KK-42`), `plateNumber` (`ENU-482-KK`), route (`Ogbete Main Market → New Haven`), and fare.
+- [x] Display nearby discovered vehicles with auto-generated `displayCode` (e.g. `KK-482KK`), `plateNumber` (`ENU-482-KK`), route (`Ogbete Main Market → New Haven`), and fare.
 - [x] Passenger confirms fare (editable or default fare) and initiates a real Fiber payment.
 - [x] Show clear real-time status (`Pending` → `Confirming` → `Paid` / `Failed`) and generate a shareable/viewable payment receipt + history list.
 - **Done Criteria:** Tunde pays Emeka end-to-end via real Fiber RPC; receipt and transaction history persist in SQLite/Turso.
