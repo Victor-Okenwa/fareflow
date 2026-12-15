@@ -4,7 +4,11 @@ import {
   executeManagedPayment,
 } from "@/features/payments";
 import { validateVehicleForFarePayment } from "@/features/transactions/queries";
-import { formatCurrencyDisplay, parseCurrencyInputToSmallest } from "@/lib/currencies";
+import {
+  DEFAULT_ASSET,
+  formatCurrencyDisplay,
+  parseCurrencyInputToSmallest,
+} from "@/lib/currencies";
 import { FiberServiceError } from "@/lib/fiber/errors";
 
 interface FarePaymentBody {
@@ -63,7 +67,7 @@ export async function POST(request: Request) {
         destinationType: "vehicle",
         vehicleId: vehicle.id,
         amount: amountSmallest,
-        asset: vehicle.asset,
+        asset: DEFAULT_ASSET,
         description,
       });
 
