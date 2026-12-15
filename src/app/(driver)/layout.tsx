@@ -1,13 +1,23 @@
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { HeaderWalletMenu } from "@/components/layout/header-wallet-menu";
 import { MobileBottomNav } from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
+import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 async function DriverShell({ children }: { children: ReactNode }) {
-  const ctx = await requireRoleContext(["driver"]);
+  const [ctx, wallet] = await Promise.all([
+    requireRoleContext(["driver"]),
+    (async () => null)(),
+  ]);
+  void wallet;
+  const walletSummary = await getUserWalletBalanceSummary({
+    userId: ctx.user.id,
+  });
   const primaryVehicle = ctx.vehicles[0] ?? null;
 
   const roles = ctx.roles.map((r) => ({
@@ -42,13 +52,23 @@ async function DriverShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
 
-        <RoleSwitcherMenu
-          fullName={ctx.user.fullName}
-          email={ctx.user.email}
-          activeRole={ctx.activeRole}
-          roles={roles}
-          triggerClassName="h-8 gap-1.5 rounded-full border-white/20 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
-        />
+        <div className="flex items-center gap-2">
+          <HeaderWalletMenu
+            balanceFormatted={formatCurrencyDisplay(
+              walletSummary.availableShannons,
+              walletSummary.asset
+            )}
+            variant="dark"
+            withdrawHref="/driver/earnings"
+          />
+          <RoleSwitcherMenu
+            fullName={ctx.user.fullName}
+            email={ctx.user.email}
+            activeRole={ctx.activeRole}
+            roles={roles}
+            triggerClassName="h-8 gap-1.5 rounded-full border-white/20 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
+          />
+        </div>
       </header>
 
       <main className="flex-1 px-4 py-5 pb-24">{children}</main>
