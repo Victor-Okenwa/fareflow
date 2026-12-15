@@ -3,7 +3,7 @@ import { verifyTransactionWithFiber } from "@/features/payments";
 import { getTransactionReceiptForUser } from "@/features/transactions/queries";
 import { USER_ROLES } from "@/lib/db/schema/users";
 import { FiberServiceError } from "@/lib/fiber/errors";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 export async function POST(
   _request: Request,
@@ -35,7 +35,7 @@ export async function POST(
       transaction: {
         id: updated.id,
         status: updated.status,
-        amountFormatted: formatSmallestUnit(updated.amount, 8),
+        amountFormatted: formatCurrencyDisplay(updated.amount, updated.asset),
         asset: updated.asset,
         fiberInvoice: updated.fiberInvoice,
         failureReason: updated.failureReason,

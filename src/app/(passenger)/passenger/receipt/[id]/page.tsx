@@ -21,7 +21,7 @@ import { verifyTransactionWithFiber } from "@/features/payments";
 import { getTransactionReceiptForUser } from "@/features/transactions/queries";
 import type { TransactionPurpose } from "@/lib/db/schema";
 import { USER_ROLES } from "@/lib/db/schema/users";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 const PURPOSE_LABELS: Record<TransactionPurpose, string> = {
   transport_fare: "Transport Fare",
@@ -96,7 +96,7 @@ async function ReceiptContent({
 
           <div className="space-y-1">
             <CardTitle className="text-xl font-bold">
-              {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+              {formatCurrencyDisplay(tx.amount, tx.asset)}
             </CardTitle>
             <CardDescription className="font-medium">
               {isVerifiedPaid

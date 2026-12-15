@@ -14,7 +14,7 @@ import { getDriverVerifiedConfirmations } from "@/features/transactions/queries"
 import { VehicleSetupDialog } from "@/features/vehicles/components/vehicle-setup-dialog";
 import { getDriverVehiclesWithBeacons } from "@/features/vehicles/service";
 import { db, transactions } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 async function DriverEarningsContent() {
   const ctx = await requireRoleContext(["driver"]);
@@ -40,7 +40,7 @@ async function DriverEarningsContent() {
           <CardHeader className="pb-1">
             <CardDescription>Today</CardDescription>
             <CardTitle className="text-xl font-bold text-foreground">
-              {confirmations.todayFormatted} CKB
+              {confirmations.todayFormatted}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -48,7 +48,7 @@ async function DriverEarningsContent() {
           <CardHeader className="pb-1">
             <CardDescription>All-Time ({confirmations.totalTripsCount})</CardDescription>
             <CardTitle className="text-xl font-bold text-foreground">
-              {confirmations.totalFormatted} CKB
+              {confirmations.totalFormatted}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -89,7 +89,7 @@ async function DriverEarningsContent() {
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
                     {vehicle.routeLabel} ·{" "}
-                    {formatSmallestUnit(vehicle.defaultFare, 8)} {vehicle.asset}
+                    {formatCurrencyDisplay(vehicle.defaultFare, vehicle.asset)}
                   </p>
                   {vehicle.devices[0] ? (
                     <p className="font-mono text-[10px] text-muted-foreground">
@@ -141,7 +141,7 @@ async function DriverEarningsContent() {
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-foreground">
-                      {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+                      {formatCurrencyDisplay(tx.amount, tx.asset)}
                     </span>
                   </CardContent>
                 </Card>

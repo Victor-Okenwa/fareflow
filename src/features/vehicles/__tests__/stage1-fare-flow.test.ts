@@ -266,8 +266,8 @@ describe("Stage 1 vehicle registration, short-code generation, and fare flow", (
     );
 
     expect(res.totalTripsCount).toBe(2);
-    expect(res.todayFormatted).toBe("150");
-    expect(res.totalFormatted).toBe("250");
+    expect(res.todayFormatted).toBe("₦150");
+    expect(res.totalFormatted).toBe("₦250");
     expect(res.verifiedFares.map((f) => f.id)).toEqual([
       "tx-today-ok",
       "tx-yesterday-ok",

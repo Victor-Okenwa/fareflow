@@ -4,9 +4,9 @@ import {
   parseExternalWithdrawalInvoice,
 } from "@/features/payments";
 import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
+import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 import { USER_ROLES } from "@/lib/db/schema/users";
 import { FiberServiceError } from "@/lib/fiber/errors";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
 
 interface WalletWithdrawBody {
   invoice?: string;
@@ -41,10 +41,10 @@ export async function POST(request: Request) {
   try {
     if (body.previewOnly) {
       const [parsed, balance] = await Promise.all([
-        parseExternalWithdrawalInvoice(invoice, undefined, "CKB"),
+        parseExternalWithdrawalInvoice(invoice, undefined, DEFAULT_ASSET),
         getUserWalletBalanceSummary({
           userId: auth.ctx.user.id,
-          asset: "CKB",
+          asset: DEFAULT_ASSET,
         }),
       ]);
 
@@ -53,9 +53,15 @@ export async function POST(request: Request) {
 
       return Response.json({
         preview: {
-          amountFormatted: parsed.amountFormatted,
+          amountFormatted: formatCurrencyDisplay(
+            parsed.amountShannons,
+            parsed.asset
+          ),
           asset: parsed.asset,
-          availableFormatted: balance.availableFormatted,
+          availableFormatted: formatCurrencyDisplay(
+            balance.availableShannons,
+            balance.asset
+          ),
           sufficientBalance,
         },
       });
@@ -73,14 +79,17 @@ export async function POST(request: Request) {
       idempotencyKey,
       userId: auth.ctx.user.id,
       invoice,
-      asset: "CKB",
+      asset: DEFAULT_ASSET,
     });
 
     return Response.json({
       transaction: {
         id: transaction.id,
         status: transaction.status,
-        amountFormatted: formatSmallestUnit(transaction.amount, 8),
+        amountFormatted: formatCurrencyDisplay(
+          transaction.amount,
+          transaction.asset
+        ),
         asset: transaction.asset,
         fiberInvoice: transaction.fiberInvoice,
         failureReason: transaction.failureReason,

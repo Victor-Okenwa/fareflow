@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { NearbyVehicleItem } from "@/features/vehicles/service";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 import { FarePaymentDialog } from "./fare-payment-dialog";
 
 export function PassengerFareDiscovery({
@@ -123,8 +123,10 @@ export function PassengerFareDiscovery({
                     <p className="text-[11px] text-muted-foreground">
                       Driver: {firstName} · Standard fare{" "}
                       <span className="font-semibold text-foreground">
-                        {formatSmallestUnit(vehicle.defaultFare, 8)}{" "}
-                        {vehicle.asset}
+                        {formatCurrencyDisplay(
+                          vehicle.defaultFare,
+                          vehicle.asset
+                        )}
                       </span>
                     </p>
                   </div>

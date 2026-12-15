@@ -10,7 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { db, refunds } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 async function BusinessRefundsContent() {
   const ctx = await requireRoleContext(["station_cashier", "station_manager"]);
@@ -56,7 +56,7 @@ async function BusinessRefundsContent() {
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-foreground">
-                  {formatSmallestUnit(refund.amount, 8)} {refund.asset}
+                  {formatCurrencyDisplay(refund.amount, refund.asset)}
                 </span>
               </CardContent>
             </Card>

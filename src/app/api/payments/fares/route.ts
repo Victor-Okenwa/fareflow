@@ -4,11 +4,8 @@ import {
   executeManagedPayment,
 } from "@/features/payments";
 import { validateVehicleForFarePayment } from "@/features/transactions/queries";
+import { formatCurrencyDisplay, parseCurrencyInputToSmallest } from "@/lib/currencies";
 import { FiberServiceError } from "@/lib/fiber/errors";
-import {
-  formatSmallestUnit,
-  parseDisplayUnitToSmallest,
-} from "@/lib/fiber/hex";
 
 interface FarePaymentBody {
   vehicleId?: string;
@@ -51,7 +48,10 @@ export async function POST(request: Request) {
       payerUserId: auth.ctx.user.id,
     });
 
-    const amountSmallest = parseDisplayUnitToSmallest(amountDisplay, 8);
+    const amountSmallest = parseCurrencyInputToSmallest(
+      amountDisplay,
+      vehicle.asset
+    );
     const description = `FareFlow fare: ${vehicle.displayCode} (${vehicle.plateNumber})`;
 
     if (mode === "invoice") {
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         transaction: {
           id: transaction.id,
           status: transaction.status,
-          amountFormatted: formatSmallestUnit(transaction.amount, 8),
+          amountFormatted: formatCurrencyDisplay(transaction.amount, transaction.asset),
           asset: transaction.asset,
           fiberInvoice: transaction.fiberInvoice,
           failureReason: transaction.failureReason,
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
       transaction: {
         id: transaction.id,
         status: transaction.status,
-        amountFormatted: formatSmallestUnit(transaction.amount, 8),
+        amountFormatted: formatCurrencyDisplay(transaction.amount, transaction.asset),
         asset: transaction.asset,
         fiberInvoice: transaction.fiberInvoice,
         failureReason: transaction.failureReason,

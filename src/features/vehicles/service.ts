@@ -5,7 +5,7 @@ import {
   vehicles,
   type VehicleType,
 } from "@/lib/db/schema";
-import { parseDisplayUnitToSmallest } from "@/lib/fiber/hex";
+import { DEFAULT_ASSET, parseCurrencyInputToSmallest } from "@/lib/currencies";
 import {
   generateVehicleDisplayCode,
   validateAndNormalizePlateNumber,
@@ -57,7 +57,10 @@ export async function upsertDriverVehicle(
     throw new Error("Please enter or select your route.");
   }
 
-  const defaultFare = parseDisplayUnitToSmallest(input.defaultFareDisplay, 8);
+  const defaultFare = parseCurrencyInputToSmallest(
+    input.defaultFareDisplay,
+    DEFAULT_ASSET
+  );
   const displayCode = generateVehicleDisplayCode(
     input.vehicleType,
     plateNumber
@@ -88,6 +91,7 @@ export async function upsertDriverVehicle(
         displayCode,
         routeLabel,
         defaultFare,
+        asset: DEFAULT_ASSET,
         isActive: input.isActive ?? existing.isActive,
         updatedAt: now,
       })
@@ -114,7 +118,7 @@ export async function upsertDriverVehicle(
       displayCode,
       routeLabel,
       defaultFare,
-      asset: "CKB",
+      asset: DEFAULT_ASSET,
       isActive: input.isActive ?? true,
       createdAt: now,
       updatedAt: now,

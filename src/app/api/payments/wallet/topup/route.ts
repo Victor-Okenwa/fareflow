@@ -1,11 +1,8 @@
 import { getApiRoleContext } from "@/features/authentication/session";
 import { createPaymentInvoice } from "@/features/payments";
+import { DEFAULT_ASSET, formatCurrencyDisplay, parseCurrencyInputToSmallest } from "@/lib/currencies";
 import { USER_ROLES } from "@/lib/db/schema/users";
 import { FiberServiceError } from "@/lib/fiber/errors";
-import {
-  formatSmallestUnit,
-  parseDisplayUnitToSmallest,
-} from "@/lib/fiber/hex";
 
 interface WalletTopUpBody {
   amountDisplay?: string;
@@ -39,7 +36,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const amountSmallest = parseDisplayUnitToSmallest(amountDisplay, 8);
+    const amountSmallest = parseCurrencyInputToSmallest(
+      amountDisplay,
+      DEFAULT_ASSET
+    );
 
     const { transaction, created } = await createPaymentInvoice({
       idempotencyKey,
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       purpose: "wallet_topup",
       destinationType: "user_wallet",
       amount: amountSmallest,
-      asset: "CKB",
+      asset: DEFAULT_ASSET,
       description: `FareFlow wallet top-up (${auth.ctx.user.fullName})`,
     });
 
@@ -56,7 +56,10 @@ export async function POST(request: Request) {
       transaction: {
         id: transaction.id,
         status: transaction.status,
-        amountFormatted: formatSmallestUnit(transaction.amount, 8),
+        amountFormatted: formatCurrencyDisplay(
+          transaction.amount,
+          transaction.asset
+        ),
         asset: transaction.asset,
         fiberInvoice: transaction.fiberInvoice,
         failureReason: transaction.failureReason,

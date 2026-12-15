@@ -10,7 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { db, pumps, refunds, transactions } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 
 async function BusinessOverviewContent() {
   const ctx = await requireRoleContext(["station_cashier", "station_manager"]);
@@ -52,7 +52,7 @@ async function BusinessOverviewContent() {
           <CardHeader className="pb-1">
             <CardDescription>Verified Fuel Sales</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
-              {formatSmallestUnit(verifiedSalesShannons.toString(10), 8)} CKB
+              {formatCurrencyDisplay(verifiedSalesShannons.toString(10), DEFAULT_ASSET)}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ async function BusinessOverviewContent() {
                     </p>
                   </div>
                   <span className="text-xs font-semibold text-foreground">
-                    {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+                    {formatCurrencyDisplay(tx.amount, tx.asset)}
                   </span>
                 </div>
               ))}

@@ -24,6 +24,19 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import type { NearbyVehicleItem } from "@/features/vehicles/service";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
+import {
+  formatCurrencyDisplay,
+  getAssetMetadata,
+  parseCurrencyInputToSmallest,
+} from "@/lib/currencies";
+
+function amountSmallestPreview(display: string, asset: string): string {
+  try {
+    return parseCurrencyInputToSmallest(display || "0", asset);
+  } catch {
+    return "0";
+  }
+}
 
 interface ApiPaymentTx {
   id: string;
@@ -96,7 +109,7 @@ export function FarePaymentDialog({
 
           if (data.transaction.status === "succeeded") {
             toast.success("Fare paid and verified!", {
-              description: `${data.transaction.amountFormatted} ${data.transaction.asset} confirmed.`,
+              description: `${data.transaction.amountFormatted} confirmed.`,
             });
             onOpenChange(false);
             router.push(data.receiptUrl ?? `/passenger/receipt/${txId}`);
@@ -174,7 +187,7 @@ export function FarePaymentDialog({
 
       if (data.transaction.status === "succeeded") {
         toast.success("Fare paid and verified!", {
-          description: `${data.transaction.amountFormatted} ${data.transaction.asset} sent to ${vehicle.driver.fullName}.`,
+          description: `${data.transaction.amountFormatted} sent to ${vehicle.driver.fullName}.`,
         });
         onOpenChange(false);
         router.push(
@@ -249,7 +262,7 @@ export function FarePaymentDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="fare-amount-input">
-              Fare Amount ({vehicle.asset})
+              Fare Amount ({getAssetMetadata(vehicle.asset).symbol || vehicle.asset})
             </Label>
             <Input
               id="fare-amount-input"
@@ -359,7 +372,10 @@ export function FarePaymentDialog({
                 <span>Paying Driver…</span>
               </>
             ) : (
-              `Pay Driver Now (${amountDisplay || "0"} ${vehicle.asset})`
+              `Pay Driver Now (${formatCurrencyDisplay(
+                amountSmallestPreview(amountDisplay, vehicle.asset),
+                vehicle.asset
+              )})`
             )}
           </Button>
 

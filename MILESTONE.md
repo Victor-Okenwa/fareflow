@@ -76,6 +76,12 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 - [x] Prevent duplicate payment execution when users double-tap or retry with the same `idempotencyKey`.
 - **Done Criteria:** Repeat submissions with the same `idempotencyKey` return the existing transaction without initiating a second Fiber payment.
 
+### M2.5 Native `NGN` xUDT on CKB Testnet + Fiber Channel (`src/lib/nervos/`, `src/lib/currencies.ts`)
+- [x] Phase A: `bun run ckb:ngn <init|balance|mint>` issues/mints a real `NGN` xUDT on CKB Testnet L1 (8 base decimals, 2 kobo UI decimals) and prints the Fiber `udt_whitelist` block.
+- [x] Phase B: dual local Fiber nodes (`:8227` payee, `:8229` payer via `.fiber-node2/`) both whitelist `NGN`; `bun run fiber:open-ngn-channel` opened a `ChannelReady` 2,000,000 NGN channel; `bun run fiber:check` verifies NGN invoice lifecycle.
+- [x] Phase C: `src/lib/fiber/molecule.ts` verifies invoice `udt_script` against the whitelisted NGN script; orchestrator defaults to `NGN` and rejects wrong-asset withdrawals.
+- [x] Phase D: seed, fares, wallet, receipts, driver and station screens display `₦` (`formatCurrencyDisplay`); DB column defaults left as `CKB` (no table-rebuild migration) because every insert now sets `asset` explicitly.
+
 ### M2.4 Optional Nervos CKB L1 Verification Anchor (`src/lib/nervos/`)
 - [ ] Evaluate whether a lightweight CKB L1 anchor (e.g., vehicle/station registration digest or settlement receipt hash) adds genuine value without jeopardizing P0/P1 delivery.
 - [ ] Implement strictly if time permits; never place routine dashboard CRUD on L1.

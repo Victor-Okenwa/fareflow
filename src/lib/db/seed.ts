@@ -195,9 +195,9 @@ async function seed() {
       plateNumber: demoKekePlate,
       displayCode: demoKekeCode,
       routeLabel: "Ogbete Main Market → New Haven",
-      // 100 CKB in shannons (1 CKB = 100,000,000 shannons)
-      defaultFare: "10000000000",
-      asset: "CKB",
+      // ₦200 in 8-decimal base units
+      defaultFare: "20000000000",
+      asset: "NGN",
       isActive: true,
       createdAt: now,
       updatedAt: now,
@@ -208,7 +208,8 @@ async function seed() {
         plateNumber: demoKekePlate,
         displayCode: demoKekeCode,
         routeLabel: "Ogbete Main Market → New Haven",
-        defaultFare: "10000000000",
+        defaultFare: "20000000000",
+        asset: "NGN",
         isActive: true,
         updatedAt: now,
       },
@@ -223,8 +224,8 @@ async function seed() {
         pumpNumber: "Pump 1",
         qrCode: "FF-NHV-P1",
         fuelType: "PMS",
-        // 50 CKB/L in shannons (demo unit rate)
-        pricePerLitre: "5000000000",
+        // ₦950/L in 8-decimal base units (demo unit rate)
+        pricePerLitre: "95000000000",
         isActive: true,
         createdAt: now,
         updatedAt: now,
@@ -235,8 +236,8 @@ async function seed() {
         pumpNumber: "Pump 2",
         qrCode: "FF-NHV-P2",
         fuelType: "AGO",
-        // 60 CKB/L in shannons (demo unit rate)
-        pricePerLitre: "6000000000",
+        // ₦1,150/L in 8-decimal base units (demo unit rate)
+        pricePerLitre: "115000000000",
         isActive: true,
         createdAt: now,
         updatedAt: now,
@@ -246,6 +247,7 @@ async function seed() {
       target: pumps.id,
       set: {
         stationId: "demo-station-newhaven",
+        pricePerLitre: sql`excluded.price_per_litre`,
         updatedAt: now,
       },
     });

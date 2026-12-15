@@ -10,7 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { db, fuelTransactions } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 
 async function DriverFuelContent() {
   const ctx = await requireRoleContext(["driver"]);
@@ -64,7 +64,7 @@ async function DriverFuelContent() {
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-foreground">
-                  {formatSmallestUnit(fuelTx.expectedAmount, 8)} CKB
+                  {formatCurrencyDisplay(fuelTx.expectedAmount, DEFAULT_ASSET)}
                 </span>
               </CardContent>
             </Card>

@@ -33,7 +33,7 @@ FareFlow connects **passengers**, **commercial drivers** (Keke tricycles, buses,
 | Runtime / Package Mgr | Bun `1.3.2` + Node `v24.10.0` | Use Bun for scripts/installs (`--network-concurrency=2` for large binaries); keep Node in PATH for `next build` |
 | UI & Styling | Tailwind CSS `4.3.3`, `shadcn/ui` (`base-mira`), `@hugeicons/react`, `sonner` | `Inter` (`--font-sans`), `Geist_Mono` (`--font-mono`) |
 | Database | SQLite + Drizzle ORM `0.45.4` + `@libsql/client` `0.18.0` | Local `file:./local.db` in dev; Turso (`libsql://...`) on Vercel |
-| Payments & L1 | Fiber Network (`src/lib/fiber/`) + Nervos CKB (`src/lib/nervos/`) | Server-only RPC & credentials |
+| Payments & L1 | Fiber Network (`src/lib/fiber/`) + Nervos CKB (`src/lib/nervos/`) | Server-only RPC & credentials. Settlement unit is an `NGN` xUDT issued on CKB Testnet (`bun run ckb:ngn`), moved over Fiber UDT channels; second local node in `.fiber-node2/` (RPC `:8229`) |
 | Hardware Simulation | Wokwi (ESP32 + OLED + Buzzer + LED) | Serial confirmation simulation (Wokwi does not emulate BLE) |
 | Hosting | Vercel | Single repository (no monorepo, no TurboRepo, no pnpm, no microservices) |
 

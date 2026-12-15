@@ -29,8 +29,13 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import type { UserWalletBalanceSummary } from "@/features/transactions/queries";
 import { cn } from "@/lib/utils";
+import {
+  formatCurrencyDisplay,
+  getAssetMetadata,
+  parseCurrencyInputToSmallest,
+} from "@/lib/currencies";
 
-const QUICK_TOPUP_AMOUNTS = ["100", "250", "500", "1000"] as const;
+const QUICK_TOPUP_AMOUNTS = ["500", "1000", "2000", "5000"] as const;
 
 interface ApiWalletTx {
   id: string;
@@ -67,7 +72,7 @@ export function PassengerWalletCard({
 
   // Top Up state
   const [topUpOpen, setTopUpOpen] = React.useState(false);
-  const [topUpAmount, setTopUpAmount] = React.useState("250");
+  const [topUpAmount, setTopUpAmount] = React.useState("1000");
   const [topUpKey, setTopUpKey] = React.useState("");
   const [topUpSubmitting, setTopUpSubmitting] = React.useState(false);
   const [topUpChecking, setTopUpChecking] = React.useState(false);
@@ -87,7 +92,7 @@ export function PassengerWalletCard({
 
   React.useEffect(() => {
     if (topUpOpen) {
-      setTopUpAmount("250");
+      setTopUpAmount("1000");
       setTopUpKey(crypto.randomUUID());
       setTopUpTx(null);
       setTopUpError(null);
@@ -115,7 +120,7 @@ export function PassengerWalletCard({
           setTopUpTx(data.transaction);
           if (data.transaction.status === "succeeded") {
             toast.success("Wallet topped up!", {
-              description: `+${data.transaction.amountFormatted} ${data.transaction.asset} added to your balance.`,
+              description: `+${data.transaction.amountFormatted} added to your balance.`,
             });
             setTopUpOpen(false);
             router.refresh();
@@ -172,7 +177,7 @@ export function PassengerWalletCard({
       setTopUpTx(data.transaction);
       if (data.transaction.status === "succeeded") {
         toast.success("Wallet topped up!", {
-          description: `+${data.transaction.amountFormatted} ${data.transaction.asset} confirmed.`,
+          description: `+${data.transaction.amountFormatted} confirmed.`,
         });
         setTopUpOpen(false);
         router.refresh();
@@ -231,7 +236,7 @@ export function PassengerWalletCard({
       setWithdrawPreview(data.preview);
       if (!data.preview.sufficientBalance) {
         setWithdrawError(
-          `Insufficient wallet balance (${data.preview.availableFormatted} ${data.preview.asset} available, ${data.preview.amountFormatted} ${data.preview.asset} requested).`
+          `Insufficient wallet balance (${data.preview.availableFormatted} available, ${data.preview.amountFormatted} requested).`
         );
       }
     } catch {
@@ -272,7 +277,7 @@ export function PassengerWalletCard({
 
       if (data.transaction.status === "succeeded") {
         toast.success("Withdrawal completed!", {
-          description: `${data.transaction.amountFormatted} ${data.transaction.asset} sent to your external wallet.`,
+          description: `${data.transaction.amountFormatted} sent to your external wallet.`,
         });
         setWithdrawOpen(false);
         router.refresh();
@@ -332,7 +337,9 @@ export function PassengerWalletCard({
 
         <div className="mt-2 flex items-baseline gap-1.5">
           <p className="font-mono text-2xl font-bold tracking-tight text-white">
-            {hideBalance ? "••••••" : balance.availableFormatted}
+            {hideBalance
+              ? "••••••"
+              : formatCurrencyDisplay(balance.availableShannons, balance.asset)}
           </p>
           <span className="text-xs font-semibold text-teal-400">
             {balance.asset}
@@ -344,8 +351,8 @@ export function PassengerWalletCard({
             "Verified FareFlow balance"
           ) : (
             <>
-              In: +{balance.totalCreditsFormatted} {balance.asset} · Out: -
-              {balance.totalDebitsFormatted} {balance.asset}
+              In: +{formatCurrencyDisplay(balance.totalCreditsShannons, balance.asset)} · Out: -
+              {formatCurrencyDisplay(balance.totalDebitsShannons, balance.asset)}
               {balance.pendingTopUpCount > 0
                 ? ` · ${balance.pendingTopUpCount} pending top-up`
                 : ""}
@@ -399,7 +406,7 @@ export function PassengerWalletCard({
           <form onSubmit={handleGenerateTopUp} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="wallet-topup-amount">
-                Top-Up Amount ({balance.asset})
+                Top-Up Amount ({getAssetMetadata(balance.asset).symbol || balance.asset})
               </Label>
               <Input
                 id="wallet-topup-amount"
@@ -413,7 +420,7 @@ export function PassengerWalletCard({
                   setTopUpError(null);
                 }}
                 disabled={topUpSubmitting}
-                placeholder="250"
+                placeholder="1000"
                 className="h-10 font-semibold"
                 required
               />
@@ -435,7 +442,10 @@ export function PassengerWalletCard({
                         : "border-border bg-muted/50 text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    +{preset} {balance.asset}
+                    +{formatCurrencyDisplay(
+                      parseCurrencyInputToSmallest(preset, balance.asset),
+                      balance.asset
+                    )}
                   </button>
                 ))}
               </div>
@@ -465,7 +475,7 @@ export function PassengerWalletCard({
                       className="size-4 text-primary"
                     />
                     <span>
-                      Pay {topUpTx.amountFormatted} {topUpTx.asset}
+                      Pay {topUpTx.amountFormatted}
                     </span>
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
@@ -522,7 +532,7 @@ export function PassengerWalletCard({
                 ) : topUpTx ? (
                   "Refresh Request"
                 ) : (
-                  `Generate Top-Up Request (${topUpAmount || "0"} ${balance.asset})`
+                  `Generate Top-Up Request (${getAssetMetadata(balance.asset).symbol}${topUpAmount || "0"})`
                 )}
               </Button>
             </DialogFooter>
@@ -545,7 +555,7 @@ export function PassengerWalletCard({
             <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-xs">
               <span className="text-muted-foreground">Available to withdraw</span>
               <span className="font-mono font-semibold text-foreground">
-                {balance.availableFormatted} {balance.asset}
+                {formatCurrencyDisplay(balance.availableShannons, balance.asset)}
               </span>
             </div>
 
@@ -599,7 +609,7 @@ export function PassengerWalletCard({
                     Requested Withdrawal
                   </span>
                   <span className="font-mono font-bold text-foreground">
-                    {withdrawPreview.amountFormatted} {withdrawPreview.asset}
+                    {withdrawPreview.amountFormatted}
                   </span>
                 </div>
               </div>
@@ -635,7 +645,7 @@ export function PassengerWalletCard({
                     <span>Sending Withdrawal…</span>
                   </>
                 ) : withdrawPreview ? (
-                  `Withdraw ${withdrawPreview.amountFormatted} ${withdrawPreview.asset}`
+                  `Withdraw ${withdrawPreview.amountFormatted}`
                 ) : (
                   "Confirm Withdrawal"
                 )}

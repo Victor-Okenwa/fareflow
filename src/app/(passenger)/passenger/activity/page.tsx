@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { describeUserTransaction } from "@/features/transactions/queries";
 import { db, transactions } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
 
 async function PassengerActivityContent() {
@@ -78,7 +78,7 @@ async function PassengerActivityContent() {
                       )}
                     >
                       {isCredit ? "+" : "-"}
-                      {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+                      {formatCurrencyDisplay(tx.amount, tx.asset)}
                     </span>
                   </CardContent>
                 </Card>

@@ -6,6 +6,7 @@ import {
   type TransactionPurpose,
 } from "@/lib/db/schema";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 
 export interface UserWalletBalanceSummary {
   asset: string;
@@ -54,7 +55,7 @@ export async function getUserWalletBalanceSummary(
   input: { userId: string; asset?: string },
   db: Database = defaultDb
 ): Promise<UserWalletBalanceSummary> {
-  const asset = (input.asset ?? "CKB").trim().toUpperCase();
+  const asset = (input.asset ?? DEFAULT_ASSET).trim().toUpperCase();
 
   const rows = await db.query.transactions.findMany({
     where: and(
@@ -268,7 +269,7 @@ export async function getDriverVerifiedConfirmations(
     return {
       id: row.id,
       amount: row.amount,
-      amountFormatted: formatSmallestUnit(row.amount, 8),
+      amountFormatted: formatCurrencyDisplay(row.amount, row.asset),
       asset: row.asset,
       payerName: row.payer.fullName,
       vehicleDisplayCode: row.vehicle?.displayCode ?? null,
@@ -287,8 +288,8 @@ export async function getDriverVerifiedConfirmations(
   return {
     todayShannons: totalShannons > 0n ? todayShannons.toString(10) : "0",
     totalShannons: totalShannons.toString(10),
-    todayFormatted: formatSmallestUnit(todayShannons.toString(10), 8),
-    totalFormatted: formatSmallestUnit(totalShannons.toString(10), 8),
+    todayFormatted: formatCurrencyDisplay(todayShannons.toString(10), DEFAULT_ASSET),
+    totalFormatted: formatCurrencyDisplay(totalShannons.toString(10), DEFAULT_ASSET),
     totalTripsCount: verifiedFares.length,
     verifiedFares,
     newConfirmations,

@@ -12,7 +12,7 @@ import { DriverLiveMonitor } from "@/features/transactions/components/driver-liv
 import { getDriverVerifiedConfirmations } from "@/features/transactions/queries";
 import { VehicleSetupDialog } from "@/features/vehicles/components/vehicle-setup-dialog";
 import { getDriverVehiclesWithBeacons } from "@/features/vehicles/service";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 
 async function DriverHomeContent() {
   const ctx = await requireRoleContext(["driver"]);
@@ -62,8 +62,10 @@ async function DriverHomeContent() {
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {primaryVehicle.routeLabel ?? "City Route"} ·{" "}
-                {formatSmallestUnit(primaryVehicle.defaultFare, 8)}{" "}
-                {primaryVehicle.asset}
+                {formatCurrencyDisplay(
+                  primaryVehicle.defaultFare,
+                  primaryVehicle.asset
+                )}
               </p>
             </div>
             <VehicleSetupDialog

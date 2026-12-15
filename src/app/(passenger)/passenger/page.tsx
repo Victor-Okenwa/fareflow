@@ -12,7 +12,7 @@ import {
 } from "@/features/transactions/queries";
 import { getNearbyActiveVehicles } from "@/features/vehicles/service";
 import { db, transactions } from "@/lib/db";
-import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { formatCurrencyDisplay } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
 
 async function PassengerHomeContent() {
@@ -109,7 +109,7 @@ async function PassengerHomeContent() {
                         )}
                       >
                         {isCredit ? "+" : "-"}
-                        {formatSmallestUnit(tx.amount, 8)} {tx.asset}
+                        {formatCurrencyDisplay(tx.amount, tx.asset)}
                       </p>
                     </CardContent>
                   </Card>

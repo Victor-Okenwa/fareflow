@@ -161,7 +161,7 @@ export function DriverLiveMonitor({
           setSpotlight(newest);
           playConfirmationChime();
           toast.success(
-            `Fare Confirmed: +${newest.amountFormatted} ${newest.asset}`,
+            `Fare Confirmed: +${newest.amountFormatted}`,
             {
               description: `Paid by ${newest.payerName}${
                 newest.vehicleDisplayCode
@@ -216,13 +216,13 @@ export function DriverLiveMonitor({
             </Button>
           </div>
           <CardTitle className="text-3xl font-bold tracking-tight text-white">
-            {todayFormatted} CKB
+            {todayFormatted}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
           <span>{primaryVehicleSummary}</span>
           <span>
-            All-time: <strong className="text-white">{totalFormatted} CKB</strong>{" "}
+            All-time: <strong className="text-white">{totalFormatted}</strong>{" "}
             ({tripsCount} trips)
           </span>
         </CardContent>
@@ -250,7 +250,7 @@ export function DriverLiveMonitor({
               </div>
             </div>
             <span className="text-sm font-bold text-teal-700">
-              +{spotlight.amountFormatted} {spotlight.asset}
+              +{spotlight.amountFormatted}
             </span>
           </CardContent>
         </Card>
@@ -297,7 +297,7 @@ export function DriverLiveMonitor({
                       </p>
                     </div>
                     <span className="text-xs font-semibold text-teal-700">
-                      +{tx.amountFormatted} {tx.asset}
+                      +{tx.amountFormatted}
                     </span>
                   </div>
                 </Link>

@@ -83,7 +83,7 @@ export function VehicleSetupDialog({
 
   const defaultFareValue = existingVehicle
     ? formatSmallestUnit(existingVehicle.defaultFare, 8)
-    : "100";
+    : "200";
 
   const label =
     triggerLabel ??
@@ -229,14 +229,14 @@ export function VehicleSetupDialog({
           </div>
 
           <div className="space-y-1">
-            <Label htmlFor="veh-fare">Standard Fare (CKB)</Label>
+            <Label htmlFor="veh-fare">Standard Fare (₦)</Label>
             <Input
               id="veh-fare"
               name="defaultFareDisplay"
               type="text"
               inputMode="decimal"
               defaultValue={defaultFareValue}
-              placeholder="100"
+              placeholder="200"
               className="h-9"
               required
             />
