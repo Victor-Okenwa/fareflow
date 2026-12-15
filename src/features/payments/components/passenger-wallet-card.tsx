@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import type { UserWalletBalanceSummary } from "@/features/transactions/queries";
+import { parseDisplayUnitToSmallest } from "@/lib/fiber/hex";
 import { cn } from "@/lib/utils";
 import {
   formatCurrencyDisplay,
@@ -81,6 +82,7 @@ export function PassengerWalletCard({
 
   // Withdraw state
   const [withdrawOpen, setWithdrawOpen] = React.useState(false);
+  const [withdrawAmountInput, setWithdrawAmountInput] = React.useState("");
   const [withdrawInvoice, setWithdrawInvoice] = React.useState("");
   const [withdrawKey, setWithdrawKey] = React.useState("");
   const [withdrawPreview, setWithdrawPreview] =
@@ -101,12 +103,39 @@ export function PassengerWalletCard({
 
   React.useEffect(() => {
     if (withdrawOpen) {
+      setWithdrawAmountInput("");
       setWithdrawInvoice("");
       setWithdrawKey(crypto.randomUUID());
       setWithdrawPreview(null);
       setWithdrawError(null);
     }
   }, [withdrawOpen]);
+
+  const withdrawAmountHexState = React.useMemo(() => {
+    const trimmed = withdrawAmountInput.trim();
+    if (!trimmed) {
+      return { hex: null, error: null };
+    }
+    try {
+      const smallest = parseDisplayUnitToSmallest(trimmed, 8);
+      if (BigInt(smallest) > BigInt(balance.availableShannons)) {
+        return {
+          hex: null,
+          error: `Amount exceeds your available balance (${balance.availableFormatted} ${balance.asset}).`,
+        };
+      }
+      return {
+        hex: `0x${BigInt(smallest).toString(16)}`,
+        error: null,
+      };
+    } catch (err) {
+      return {
+        hex: null,
+        error:
+          err instanceof Error ? err.message : "Enter a valid withdrawal amount.",
+      };
+    }
+  }, [balance.asset, balance.availableFormatted, balance.availableShannons, withdrawAmountInput]);
 
   const checkTopUpStatus = React.useCallback(
     async (txId: string, silent = false) => {
@@ -557,6 +586,59 @@ export function PassengerWalletCard({
               <span className="font-mono font-semibold text-foreground">
                 {formatCurrencyDisplay(balance.availableShannons, balance.asset)}
               </span>
+            </div>
+
+            <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
+              <Label htmlFor="wallet-withdraw-amount-hex">
+                Amount Hex Generator ({balance.asset})
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="wallet-withdraw-amount-hex"
+                  type="text"
+                  inputMode="decimal"
+                  value={withdrawAmountInput}
+                  onChange={(e) => setWithdrawAmountInput(e.target.value)}
+                  disabled={withdrawSubmitting}
+                  placeholder="e.g. 100"
+                  className="h-9 font-mono text-xs"
+                />
+                {withdrawAmountHexState.hex ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 shrink-0 gap-1.5 font-mono text-xs"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(
+                          withdrawAmountHexState.hex!
+                        );
+                        toast.success("Amount hex copied");
+                      } catch {
+                        toast.error("Could not copy hex");
+                      }
+                    }}
+                  >
+                    <HugeiconsIcon
+                      icon={Copy01Icon}
+                      strokeWidth={2}
+                      className="size-3.5"
+                    />
+                    <span>{withdrawAmountHexState.hex}</span>
+                  </Button>
+                ) : null}
+              </div>
+              {withdrawAmountHexState.error ? (
+                <p className="text-[11px] font-medium text-destructive">
+                  {withdrawAmountHexState.error}
+                </p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  Optional: enter an amount to generate its hex value for your
+                  external wallet request.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

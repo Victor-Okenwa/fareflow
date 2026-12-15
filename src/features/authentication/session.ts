@@ -37,11 +37,36 @@ export async function getCurrentAuthContext(): Promise<AuthContext | null> {
     } = await supabase.auth.getUser();
 
     if (error || !user) {
+      // If Supabase returned a network/fetch error (not an invalid token), fall back to local session cookie
+      const isNetworkError =
+        error?.message?.toLowerCase().includes("fetch") ||
+        error?.message?.toLowerCase().includes("timeout") ||
+        error?.status === 0;
+
+      if (isNetworkError) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.user) {
+          return syncSupabaseUserToDb(session.user);
+        }
+      }
       return null;
     }
 
     return syncSupabaseUserToDb(user);
   } catch {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        return syncSupabaseUserToDb(session.user);
+      }
+    } catch {
+      // Ignore fallback error
+    }
     return null;
   }
 }

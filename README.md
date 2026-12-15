@@ -59,12 +59,26 @@ curl -sS -X POST http://127.0.0.1:8229 \
 4. FareFlow polls `/api/payments/[id]/verify` every `2.5s` (or when you click **Check Status**) and credits your wallet balance once settled.
 
 ### 2. Wallet Withdrawal
-1. Generate a payment request (`new_invoice`) on an external/receiver Fiber node (e.g. `8227` — example below is `100` units = `0x2540be400`):
+1. Generate an **NGN** payment request (`new_invoice`) on an external/receiver Fiber node (e.g. `8227` — example below is `100 NGN` = `0x2540be400` smallest units; you can also use the **Amount Hex Helper** inside the Withdraw dialog to convert any NGN amount to `0x...`):
 
 ```bash
 curl -sS -X POST http://127.0.0.1:8227 \
   -H 'Content-Type: application/json' \
-  -d '{"id":1,"jsonrpc":"2.0","method":"new_invoice","params":[{"amount":"0x2540be400","currency":"Fibt","description":"External wallet withdrawal"}]}'
+  -d '{
+    "id": 1,
+    "jsonrpc": "2.0",
+    "method": "new_invoice",
+    "params": [{
+      "amount": "0x2540be400",
+      "currency": "Fibt",
+      "description": "External wallet NGN withdrawal",
+      "udt_type_script": {
+        "code_hash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+        "hash_type": "type",
+        "args": "0x1a8e233a37c73be1f28009ab6a6f71abd7cec8ff3ec2a968446c37767968c209"
+      }
+    }]
+  }'
 ```
 
 2. Copy `result.invoice_address` from the response.

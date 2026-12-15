@@ -8,8 +8,8 @@ interface CachedHostIp {
 }
 
 const HOST_IP_TTL_MS = 5 * 60 * 1000;
-const PROBE_TIMEOUT_MS = 3500;
-const REQUEST_TIMEOUT_MS = 20000;
+const PROBE_TIMEOUT_MS = 2500;
+const REQUEST_TIMEOUT_MS = 8000;
 
 const globalForSupabaseNet = globalThis as unknown as {
   __fareflowHostIpCache?: Map<string, CachedHostIp>;
