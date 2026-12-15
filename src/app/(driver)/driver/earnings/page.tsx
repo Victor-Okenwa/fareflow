@@ -10,7 +10,11 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
-import { getDriverVerifiedConfirmations } from "@/features/transactions/queries";
+import { DriverWalletCard } from "@/features/transactions/components/driver-wallet-card";
+import {
+  getDriverVerifiedConfirmations,
+  getUserWalletBalanceSummary,
+} from "@/features/transactions/queries";
 import { VehicleSetupDialog } from "@/features/vehicles/components/vehicle-setup-dialog";
 import { getDriverVehiclesWithBeacons } from "@/features/vehicles/service";
 import { db, transactions } from "@/lib/db";
@@ -19,22 +23,30 @@ import { formatCurrencyDisplay } from "@/lib/currencies";
 async function DriverEarningsContent() {
   const ctx = await requireRoleContext(["driver"]);
 
-  const [driverVehicles, confirmations, allIncoming] = await Promise.all([
-    getDriverVehiclesWithBeacons(ctx.user.id),
-    getDriverVerifiedConfirmations({ driverUserId: ctx.user.id }),
-    db.query.transactions.findMany({
-      where: eq(transactions.recipientUserId, ctx.user.id),
-      orderBy: [desc(transactions.createdAt)],
-      limit: 30,
-      with: {
-        payer: true,
-        vehicle: true,
-      },
-    }),
-  ]);
+  const [driverVehicles, confirmations, allIncoming, walletBalance] =
+    await Promise.all([
+      getDriverVehiclesWithBeacons(ctx.user.id),
+      getDriverVerifiedConfirmations({ driverUserId: ctx.user.id }),
+      db.query.transactions.findMany({
+        where: eq(transactions.recipientUserId, ctx.user.id),
+        orderBy: [desc(transactions.createdAt)],
+        limit: 30,
+        with: {
+          payer: true,
+          vehicle: true,
+        },
+      }),
+      getUserWalletBalanceSummary({ userId: ctx.user.id }),
+    ]);
+
+  const hasPassengerRole = ctx.roles.some((r) => r.role === "passenger");
 
   return (
     <div className="space-y-5">
+      <DriverWalletCard
+        balance={walletBalance}
+        hasPassengerRole={hasPassengerRole}
+      />
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <CardHeader className="pb-1">

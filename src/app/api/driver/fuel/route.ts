@@ -8,6 +8,7 @@ import {
   createFuelTransactionSession,
   findPumpByQrCode,
 } from "@/features/pumps/service";
+import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import { db, fuelTransactions } from "@/lib/db";
 import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 import { FiberServiceError } from "@/lib/fiber/errors";
@@ -134,6 +135,21 @@ export async function POST(request: Request) {
       ownerUserId = session.station.ownerUserId;
       amountSmallest = session.fuelTransaction.expectedAmount;
       description = `FareFlow fuel: ${session.station.name} · ${session.pump.pumpNumber}`;
+    }
+
+    if (mode === "managed") {
+      const balance = await getUserWalletBalanceSummary({
+        userId: auth.ctx.user.id,
+        asset: DEFAULT_ASSET,
+      });
+      if (BigInt(amountSmallest) > BigInt(balance.availableShannons)) {
+        return Response.json(
+          {
+            error: `Insufficient driver wallet balance (${balance.availableFormatted} ${DEFAULT_ASSET} available, ${formatCurrencyDisplay(amountSmallest, DEFAULT_ASSET)} requested).`,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     if (mode === "invoice") {
