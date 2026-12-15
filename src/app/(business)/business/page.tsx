@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { and, desc, eq } from "drizzle-orm";
 import {
   Card,
   CardContent,
@@ -9,41 +8,24 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
-import { db, pumps, refunds, transactions } from "@/lib/db";
+import { StationStaffPanel } from "@/features/stations/components/station-staff-panel";
+import {
+  getStationOperationsSnapshot,
+  getStationStaff,
+} from "@/features/stations/service";
 import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 
 async function BusinessOverviewContent() {
   const ctx = await requireRoleContext(["station_cashier", "station_manager"]);
   const stationId = ctx.activeStation?.id;
-
-  const [stationTxs, stationPumps, stationRefunds] = stationId
-    ? await Promise.all([
-        db.query.transactions.findMany({
-          where: and(
-            eq(transactions.stationId, stationId),
-            eq(transactions.purpose, "fuel_payment")
-          ),
-          orderBy: [desc(transactions.createdAt)],
-          limit: 10,
-          with: {
-            pump: true,
-            payer: true,
-          },
-        }),
-        db.query.pumps.findMany({
-          where: eq(pumps.stationId, stationId),
-        }),
-        db.query.refunds.findMany({
-          where: eq(refunds.stationId, stationId),
-        }),
-      ])
-    : [[], [], []];
-
-  const verifiedSalesShannons = stationTxs
-    .filter((tx) => tx.status === "succeeded")
-    .reduce((sum, tx) => sum + BigInt(tx.amount), BigInt(0));
-
   const isManager = ctx.activeRole === "station_manager";
+
+  const [snapshot, staff] = stationId
+    ? await Promise.all([
+        getStationOperationsSnapshot(stationId),
+        isManager ? getStationStaff(stationId) : Promise.resolve([]),
+      ])
+    : [null, []];
 
   return (
     <div className="space-y-6">
@@ -52,11 +34,11 @@ async function BusinessOverviewContent() {
           <CardHeader className="pb-1">
             <CardDescription>Verified Fuel Sales</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
-              {formatCurrencyDisplay(verifiedSalesShannons.toString(10), DEFAULT_ASSET)}
+              {snapshot?.verifiedSalesFormatted ?? "₦0"}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Verified on station ledger
+            Net after refunds: {snapshot?.netSalesFormatted ?? "₦0"}
           </CardContent>
         </Card>
 
@@ -64,7 +46,7 @@ async function BusinessOverviewContent() {
           <CardHeader className="pb-1">
             <CardDescription>Registered Pumps</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
-              {stationPumps.length}
+              {snapshot?.pumps.length ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
@@ -76,13 +58,11 @@ async function BusinessOverviewContent() {
           <CardHeader className="pb-1">
             <CardDescription>Station Refunds</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
-              {stationRefunds.length}
+              {snapshot?.refunds.length ?? 0}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            {isManager
-              ? "Manager refund & staff controls active"
-              : "Cashier live verification view"}
+            Total refunded: {snapshot?.verifiedRefundedFormatted ?? "₦0"}
           </CardContent>
         </Card>
       </div>
@@ -91,18 +71,17 @@ async function BusinessOverviewContent() {
         <CardHeader>
           <CardTitle>Incoming Pump Payments</CardTitle>
           <CardDescription>
-            Pump-linked fuel payments and reconciliation tools will go live in
-            Category 4 (M4.3–M4.4).
+            Real-time verified fuel payments linked to your station pumps.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {stationTxs.length === 0 ? (
+          {!snapshot || snapshot.fuelPayments.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               No pump payments recorded for this station yet.
             </p>
           ) : (
             <div className="space-y-2">
-              {stationTxs.map((tx) => (
+              {snapshot.fuelPayments.map((tx) => (
                 <div
                   key={tx.id}
                   className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2"
@@ -112,10 +91,10 @@ async function BusinessOverviewContent() {
                       {tx.pump?.pumpNumber ?? "Pump"} · {tx.payer.fullName}
                     </p>
                     <p className="text-[11px] capitalize text-muted-foreground">
-                      Status: {tx.status}
+                      {tx.status === "succeeded" ? "Paid & Verified" : tx.status}
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-foreground">
+                  <span className="font-mono text-xs font-semibold text-foreground">
                     {formatCurrencyDisplay(tx.amount, tx.asset)}
                   </span>
                 </div>
@@ -124,6 +103,49 @@ async function BusinessOverviewContent() {
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pump Fueling &amp; Reconciliation Queue</CardTitle>
+          <CardDescription>
+            Tracks fuel sessions across before, during, and after dispensing.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!snapshot || snapshot.fuelTransactions.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No fuel sessions recorded yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {snapshot.fuelTransactions.map((ft) => (
+                <div
+                  key={ft.id}
+                  className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-foreground">
+                      {ft.pump.pumpNumber} ({ft.fuelType}) · {ft.driver.fullName}
+                    </p>
+                    <p className="text-[11px] capitalize text-muted-foreground">
+                      Lifecycle: {ft.lifecycleStatus}
+                      {ft.litresDispensed ? ` · ${ft.litresDispensed}L` : ""}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-foreground">
+                    {formatCurrencyDisplay(
+                      ft.dispensedAmount ?? ft.expectedAmount,
+                      DEFAULT_ASSET
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {isManager && stationId ? <StationStaffPanel staff={staff} /> : null}
     </div>
   );
 }

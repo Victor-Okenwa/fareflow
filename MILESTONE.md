@@ -13,7 +13,7 @@
 | **Category 1 — Core Platform Foundation & Data Layer** | `P0` | `src/` structure, Brand/UI, Drizzle SQLite/Turso DB, Demo Seed, Docs | ✅ Completed |
 | **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ✅ Completed (`M2.1`–`M2.3`; `M2.4` optional) |
 | **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Supabase Auth (Email + Google), `activeRole` switcher, Passenger / Driver / Station shells | ✅ Completed |
-| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | 🚧 In Progress (`M4.1`–`M4.2` ✅; `M4.3`–`M4.4` Next Up) |
+| **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ✅ Completed (`M4.1`–`M4.4`) |
 | **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, Wokwi ESP32 circuit/firmware, bridge & tests | ⏳ Pending |
 | **Category 6 — Testing, Deployment & Hackathon Submission** | `P0`/`P1` Gate | End-to-end invariants, Vercel + Turso deploy, demo video & docs | ⏳ Pending |
 | **Category 7 — Post-Hackathon Roadmap** | `P2` | Fleet management, subscriptions, physical BLE hardware, NGN rails | 🗓️ Deferred |
@@ -121,17 +121,17 @@ Hackathon submissions must clearly separate real on-chain/channel settlement fro
 - **Done Criteria:** Driver screen updates automatically with verified fare amount, passenger display name, and audible alert only after backend Fiber verification.
 
 ### M4.3 Driver → Filling Station & Pump QR Flow (`P1`)
-- [ ] **Deliverables:** `src/app/(driver)/fuel/`, `src/features/stations/`, `src/features/pumps/`
-- [ ] Allow driver to discover participating station (`FareFlow Demo Station — New Haven`) and identify the exact pump via QR scan or manual pump code (`FF-NHV-P1`, `FF-NHV-P2`).
-- [ ] Support flexible `fuel_transactions` lifecycle (`initiated` → `dispensing` → `dispensed` → `paid` → `reconciled` | `cancelled`) so payment can happen **before, during, or after** fueling.
-- [ ] Execute real Fiber payment tied to `stationId`, `pumpId`, and `fuelTransactionId`.
+- [x] **Deliverables:** `src/app/(driver)/fuel/`, `src/features/stations/`, `src/features/pumps/`
+- [x] Allow driver to discover participating station (`FareFlow Demo Station — New Haven`) and identify the exact pump via QR scan or manual pump code (`FF-NHV-P1`, `FF-NHV-P2`).
+- [x] Support flexible `fuel_transactions` lifecycle (`initiated` → `dispensing` → `dispensed` → `paid` → `reconciled` | `cancelled`) so payment can happen **before, during, or after** fueling.
+- [x] Execute real Fiber payment tied to `stationId`, `pumpId`, and `fuelTransactionId`.
 - **Done Criteria:** Driver completes a pump-linked fuel payment before or after dispensing and sees the fuel receipt in history.
 
 ### M4.4 Station Operations Dashboard & Partial Refund Engine (`P1`)
-- [ ] **Deliverables:** `src/app/(business)/`, `src/features/refunds/`
-- [ ] **Cashier view:** Live incoming pump payments, pump status, and quick confirmation indicators.
-- [ ] **Manager view:** Station totals, pump reconciliation (`expectedAmount` vs `dispensedAmount` vs paid), staff role management, and refund controls.
-- [ ] **Refund workflow:** Enforce `station_cashier` / `station_manager` permissions, require `reason`, implement refund as a **separate Fiber return payment** referencing `originalTransactionId` and `refundTransactionId`, and enforce on backend with `BigInt`:
+- [x] **Deliverables:** `src/app/(business)/`, `src/features/refunds/`
+- [x] **Cashier view:** Live incoming pump payments, pump status, and quick confirmation indicators.
+- [x] **Manager view:** Station totals, pump reconciliation (`expectedAmount` vs `dispensedAmount` vs paid), staff role management, and refund controls.
+- [x] **Refund workflow:** Enforce `station_cashier` / `station_manager` permissions, require `reason`, implement refund as a **separate Fiber return payment** referencing `originalTransactionId` and `refundTransactionId`, and enforce on backend with `BigInt`:
   `Remaining refundable = Original payment amount − Sum(previous non-failed refunds)`.
 - **Done Criteria:** Multiple partial refunds work end-to-end; attempting to refund `1` shannon over remaining refundable balance is rejected with `400/422`.
 
