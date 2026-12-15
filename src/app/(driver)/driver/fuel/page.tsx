@@ -66,7 +66,7 @@ async function DriverFuelContent() {
               return fuelTx.transactionId ? (
                 <Link
                   key={fuelTx.id}
-                  href={`/passenger/receipt/${fuelTx.transactionId}`}
+                  href={`/driver/receipt/${fuelTx.transactionId}`}
                   className="block"
                 >
                   {card}

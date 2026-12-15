@@ -13,6 +13,7 @@ import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
 export async function getActiveStationsWithPumps(db: Database = defaultDb) {
   return db.query.stations.findMany({
     where: eq(stations.isActive, true),
+    limit: 5,
     with: {
       pumps: {
         where: eq(pumps.isActive, true),

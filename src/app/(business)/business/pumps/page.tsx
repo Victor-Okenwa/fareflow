@@ -36,7 +36,11 @@ async function BusinessPumpsContent() {
             automatically.
           </p>
         </div>
-        {isManager ? <PumpSetupDialog /> : null}
+        {isManager ? (
+          <PumpSetupDialog
+            stationName={ctx.activeStation?.name ?? "Station"}
+          />
+        ) : null}
       </div>
 
       {stationPumps.length === 0 ? (
@@ -59,12 +63,17 @@ async function BusinessPumpsContent() {
                       : "Variable"}
                   </CardDescription>
                 </div>
-                {isManager ? <PumpSetupDialog existingPump={pump} /> : null}
+                {isManager ? (
+                  <PumpSetupDialog
+                    stationName={ctx.activeStation?.name ?? "Station"}
+                    existingPump={pump}
+                  />
+                ) : null}
               </CardHeader>
               <CardContent>
                 <div className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-center">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Pump QR Code
+                    Code
                   </p>
                   <p className="font-mono text-sm font-bold text-foreground">
                     {pump.qrCode}

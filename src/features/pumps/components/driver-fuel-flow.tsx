@@ -6,12 +6,19 @@ import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
+  Camera01Icon,
   CheckmarkCircle02Icon,
   Copy01Icon,
   FuelStationIcon,
   QrCodeIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -69,6 +76,11 @@ export function DriverFuelFlow({
   const [qrInput, setQrInput] = React.useState("");
   const [lookupLoading, setLookupLoading] = React.useState(false);
 
+  // Camera QR Scanner state
+  const [scanOpen, setScanOpen] = React.useState(false);
+  const [scanError, setScanError] = React.useState<string | null>(null);
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+
   const [selectedPump, setSelectedPump] = React.useState<{
     pump: PumpOption;
     stationName: string;
@@ -89,11 +101,10 @@ export function DriverFuelFlow({
     setDialogOpen(true);
   }
 
-  async function handleLookupQr(e: React.FormEvent) {
-    e.preventDefault();
-    const code = qrInput.trim().toUpperCase();
+  const lookupByCode = React.useCallback(async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
     if (!code) {
-      toast.error("Enter a pump QR code (e.g. FF-NHV-P1)");
+      toast.error("Enter a pump code (e.g. FF-NHV-P1)");
       return;
     }
 
@@ -119,7 +130,90 @@ export function DriverFuelFlow({
     } finally {
       setLookupLoading(false);
     }
+  }, []);
+
+  async function handleLookupQr(e: React.FormEvent) {
+    e.preventDefault();
+    await lookupByCode(qrInput);
   }
+
+  React.useEffect(() => {
+    if (!scanOpen) return;
+
+    let stream: MediaStream | null = null;
+    let rafId = 0;
+    let cancelled = false;
+    setScanError(null);
+
+    async function startScanner() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setScanError("Camera access is not available in this browser.");
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play();
+        }
+
+        const BarcodeDetectorCtor = (
+          window as unknown as {
+            BarcodeDetector?: new (opts: { formats: string[] }) => {
+              detect: (
+                source: HTMLVideoElement
+              ) => Promise<Array<{ rawValue?: string }>>;
+            };
+          }
+        ).BarcodeDetector;
+
+        if (!BarcodeDetectorCtor) {
+          setScanError(
+            "Live QR detection is not supported in this browser. Enter the pump code manually."
+          );
+          return;
+        }
+
+        const detector = new BarcodeDetectorCtor({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            const value = codes[0]?.rawValue?.trim();
+            if (value) {
+              setScanOpen(false);
+              setQrInput(value.toUpperCase());
+              void lookupByCode(value);
+              return;
+            }
+          } catch {
+            // Continue scanning frames
+          }
+          rafId = window.requestAnimationFrame(() => void tick());
+        };
+        rafId = window.requestAnimationFrame(() => void tick());
+      } catch {
+        setScanError(
+          "Could not open camera. Allow camera permission or enter the pump code manually."
+        );
+      }
+    }
+
+    void startScanner();
+
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [lookupByCode, scanOpen]);
 
   async function submitFuelPayment(mode: "managed" | "invoice") {
     if (!selectedPump) return;
@@ -215,7 +309,7 @@ export function DriverFuelFlow({
                 strokeWidth={2}
                 className="size-4 text-primary"
               />
-              <span>Scan or Enter Pump QR Code</span>
+              <span>Scan or Enter Pump Code</span>
             </CardTitle>
             <span className="inline-flex items-center gap-1 rounded-full border border-teal-500/30 bg-teal-500/10 px-2 py-0.5 text-[10px] font-medium text-teal-700">
               Simulated BLE
@@ -226,7 +320,7 @@ export function DriverFuelFlow({
             <span className="font-mono font-medium text-foreground">
               FF-NHV-P1
             </span>
-            ) to pay before, during, or after fueling.
+            ) or scan its QR code.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -247,67 +341,130 @@ export function DriverFuelFlow({
             <Button type="submit" className="h-10" disabled={lookupLoading}>
               {lookupLoading ? <Spinner className="size-4" /> : "Find Pump"}
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Scan QR Code"
+              title="Scan QR Code"
+              className="h-10 w-10 shrink-0"
+              onClick={() => setScanOpen(true)}
+            >
+              <HugeiconsIcon
+                icon={Camera01Icon}
+                strokeWidth={2}
+                className="size-4"
+              />
+            </Button>
           </form>
         </CardContent>
       </Card>
 
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">
-          Partner Filling Stations
+          Nearest Fueling Stations Detected
         </h2>
 
-        {stations.map((station) => (
-          <Card key={station.id}>
-            <CardHeader className="pb-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <CardTitle className="flex items-center gap-1.5 text-sm">
-                    <HugeiconsIcon
-                      icon={FuelStationIcon}
-                      strokeWidth={2}
-                      className="size-4 text-primary"
-                    />
-                    <span>{station.name}</span>
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    {station.address}, {station.city}
-                  </CardDescription>
-                </div>
-                {station.devices[0] ? (
-                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                    {station.devices[0].deviceCode}
-                  </span>
-                ) : null}
-              </div>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {station.pumps.map((pump) => (
-                <button
-                  key={pump.id}
-                  type="button"
-                  onClick={() => openPumpPayment(pump, station.name)}
-                  className="flex items-center justify-between rounded-lg border bg-muted/40 p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-foreground">
-                      {pump.pumpNumber} · {pump.fuelType}
-                    </p>
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      QR: {pump.qrCode}
-                    </p>
-                  </div>
-                  <span className="text-xs font-semibold text-primary">
-                    {pump.pricePerLitre
-                      ? `${formatCurrencyDisplay(pump.pricePerLitre, DEFAULT_ASSET)}/L`
-                      : "Pay"}
-                  </span>
-                </button>
-              ))}
+        {stations.length === 0 ? (
+          <Card>
+            <CardContent className="py-8 text-center text-xs text-muted-foreground">
+              No active fueling stations detected nearby.
             </CardContent>
           </Card>
-        ))}
+        ) : (
+          <Card>
+            <CardContent className="p-0">
+              <Accordion className="w-full">
+                {stations.map((station) => (
+                  <AccordionItem
+                    key={station.id}
+                    value={station.id}
+                    className="px-4"
+                  >
+                    <AccordionTrigger className="hover:no-underline">
+                      <div className="flex w-full items-start justify-between gap-2 pr-2 text-left">
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <HugeiconsIcon
+                              icon={FuelStationIcon}
+                              strokeWidth={2}
+                              className="size-3.5 shrink-0 text-primary"
+                            />
+                            <span className="truncate">{station.name}</span>
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {station.address}
+                          </p>
+                        </div>
+                        {station.devices[0] ? (
+                          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            {station.devices[0].deviceCode}
+                          </span>
+                        ) : null}
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="pb-3 pt-1">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {station.pumps.map((pump) => (
+                          <button
+                            key={pump.id}
+                            type="button"
+                            onClick={() => openPumpPayment(pump, station.name)}
+                            className="flex items-center justify-between rounded-lg border bg-muted/40 p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+                          >
+                            <div>
+                              <p className="text-xs font-semibold text-foreground">
+                                {pump.pumpNumber} · {pump.fuelType}
+                              </p>
+                              <p className="font-mono text-[11px] text-muted-foreground">
+                                Code: {pump.qrCode}
+                              </p>
+                            </div>
+                            <span className="text-xs font-semibold text-primary">
+                              {pump.pricePerLitre
+                                ? `${formatCurrencyDisplay(pump.pricePerLitre, DEFAULT_ASSET)}/L`
+                                : "Pay"}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
+      {/* Camera QR Scanner Dialog */}
+      <Dialog open={scanOpen} onOpenChange={setScanOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Scan Pump QR Code</DialogTitle>
+            <DialogDescription>
+              Point your camera at the pump QR code to load the dispenser
+              automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-xl border bg-black">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="aspect-video w-full object-cover"
+              />
+            </div>
+            {scanError ? (
+              <p className="text-xs text-destructive">{scanError}</p>
+            ) : null}
+          </div>
+          <DialogFooter showCloseButton />
+        </DialogContent>
+      </Dialog>
+
+      {/* Fuel Payment Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>

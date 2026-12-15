@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { upsertStationPumpAction } from "@/features/pumps/actions";
+import { generatePumpCode } from "@/features/pumps/code";
 import { FUEL_TYPES, type FuelType } from "@/lib/db/schema/stations";
 import { formatSmallestUnit } from "@/lib/fiber/hex";
 import { cn } from "@/lib/utils";
@@ -31,13 +32,18 @@ interface PumpRow {
 }
 
 export function PumpSetupDialog({
+  stationName,
   existingPump,
   triggerLabel,
 }: {
+  stationName: string;
   existingPump?: PumpRow;
   triggerLabel?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const [pumpNumber, setPumpNumber] = React.useState(
+    existingPump?.pumpNumber ?? ""
+  );
   const [fuelType, setFuelType] = React.useState<FuelType>(
     existingPump?.fuelType ?? "PMS"
   );
@@ -45,6 +51,13 @@ export function PumpSetupDialog({
     upsertStationPumpAction,
     null
   );
+
+  React.useEffect(() => {
+    if (open) {
+      setPumpNumber(existingPump?.pumpNumber ?? "");
+      setFuelType(existingPump?.fuelType ?? "PMS");
+    }
+  }, [existingPump, open]);
 
   React.useEffect(() => {
     if (state?.error) {
@@ -101,7 +114,8 @@ export function PumpSetupDialog({
               <Input
                 id="pump-number"
                 name="pumpNumber"
-                defaultValue={existingPump?.pumpNumber ?? ""}
+                value={pumpNumber}
+                onChange={(e) => setPumpNumber(e.target.value)}
                 placeholder="e.g. Pump 3"
                 className="h-9"
                 required
@@ -109,15 +123,15 @@ export function PumpSetupDialog({
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="pump-qr">QR Code</Label>
-              <Input
-                id="pump-qr"
-                name="qrCode"
-                defaultValue={existingPump?.qrCode ?? ""}
-                placeholder="e.g. FF-NHV-P3"
-                className="h-9 font-mono uppercase"
-                required
-              />
+              <Label htmlFor="pump-code-preview">Code (Auto)</Label>
+              <div
+                id="pump-code-preview"
+                className="flex h-9 items-center rounded-md border border-secondary/20 bg-secondary px-3 font-mono text-xs font-bold text-secondary-foreground"
+              >
+                {pumpNumber.trim()
+                  ? generatePumpCode(stationName, pumpNumber)
+                  : "Auto"}
+              </div>
             </div>
           </div>
 

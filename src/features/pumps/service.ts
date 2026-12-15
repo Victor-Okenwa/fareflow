@@ -4,11 +4,13 @@ import {
   FUEL_LIFECYCLE_STATUSES,
   fuelTransactions,
   pumps,
+  stations,
   userRoles,
   type FuelLifecycleStatus,
   type FuelType,
 } from "@/lib/db/schema";
 import { DEFAULT_ASSET, parseCurrencyInputToSmallest } from "@/lib/currencies";
+import { generatePumpCode } from "./code";
 
 export async function findPumpByQrCode(
   rawQrCode: string,
@@ -39,7 +41,7 @@ export async function upsertStationPump(
     managerUserId: string;
     stationId: string;
     pumpNumber: string;
-    qrCode: string;
+    qrCode?: string;
     fuelType: FuelType;
     pricePerLitreDisplay: string;
     isActive?: boolean;
@@ -58,15 +60,21 @@ export async function upsertStationPump(
     throw new Error("Only a station manager can create or edit pumps.");
   }
 
-  const pumpNumber = input.pumpNumber.trim();
-  const qrCode = input.qrCode.trim().toUpperCase().replace(/\s+/g, "-");
+  const station = await db.query.stations.findFirst({
+    where: eq(stations.id, input.stationId),
+  });
+  if (!station) {
+    throw new Error("Station not found.");
+  }
 
+  const pumpNumber = input.pumpNumber.trim();
   if (!pumpNumber) {
     throw new Error("Please enter a pump name or number (e.g. Pump 1).");
   }
-  if (!qrCode) {
-    throw new Error("Please enter a unique pump QR code (e.g. FF-NHV-P3).");
-  }
+
+  const qrCode =
+    input.qrCode?.trim().toUpperCase().replace(/\s+/g, "-") ||
+    generatePumpCode(station.name, pumpNumber);
 
   const pricePerLitre = parseCurrencyInputToSmallest(
     input.pricePerLitreDisplay,

@@ -167,7 +167,7 @@ export async function POST(request: Request) {
           verifiedAt: transaction.verifiedAt,
         },
         created,
-        receiptUrl: `/passenger/receipt/${transaction.id}`,
+        receiptUrl: `/driver/receipt/${transaction.id}`,
       });
     }
 
@@ -207,7 +207,7 @@ export async function POST(request: Request) {
       },
       wasDuplicate,
       errorMessage: error?.userMessage ?? transaction.failureReason ?? null,
-      receiptUrl: `/passenger/receipt/${transaction.id}`,
+      receiptUrl: `/driver/receipt/${transaction.id}`,
     });
   } catch (error) {
     if (error instanceof FiberServiceError) {
