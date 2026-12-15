@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon,
   ArrowDownLeft01Icon,
   ArrowUpRight01Icon,
+  RefreshIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
@@ -20,8 +22,16 @@ export function HeaderWalletMenu({
   variant?: "light" | "dark";
   withdrawHref?: string;
 }) {
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
+
+  function handleRefresh() {
+    setIsRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setIsRefreshing(false), 600);
+  }
 
   React.useEffect(() => {
     function handleOutside(event: MouseEvent) {
@@ -72,13 +82,28 @@ export function HeaderWalletMenu({
           role="menu"
           className="absolute right-0 z-40 mt-2 w-48 rounded-xl border bg-popover p-1.5 text-popover-foreground shadow-lg"
         >
-          <div className="mb-1 px-2.5 py-1.5">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Wallet Balance
-            </p>
-            <p className="font-mono text-sm font-bold text-foreground">
-              {balanceFormatted}
-            </p>
+          <div className="mb-1 flex items-center justify-between px-2.5 py-1.5">
+            <div>
+              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Wallet Balance
+              </p>
+              <p className="font-mono text-sm font-bold text-foreground">
+                {balanceFormatted}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              aria-label="Refresh balance"
+              title="Refresh balance"
+              className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                strokeWidth={2}
+                className={cn("size-3.5", isRefreshing && "animate-spin")}
+              />
+            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-1">

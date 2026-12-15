@@ -11,6 +11,7 @@ import {
   CheckmarkCircle02Icon,
   Copy01Icon,
   QrCodeIcon,
+  RefreshIcon,
   ViewIcon,
   ViewOffSlashIcon,
   Wallet01Icon,
@@ -70,6 +71,13 @@ export function PassengerWalletCard({
 }) {
   const router = useRouter();
   const [hideBalance, setHideBalance] = React.useState(false);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+
+  function handleRefreshBalance() {
+    setIsRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setIsRefreshing(false), 600);
+  }
 
   // Top Up state
   const [topUpOpen, setTopUpOpen] = React.useState(false);
@@ -349,19 +357,34 @@ export function PassengerWalletCard({
             <span>Available Balance</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setHideBalance((prev) => !prev)}
-            aria-label={hideBalance ? "Show balance" : "Hide balance"}
-            className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/20"
-          >
-            <HugeiconsIcon
-              icon={hideBalance ? ViewIcon : ViewOffSlashIcon}
-              strokeWidth={2}
-              className="size-3.5"
-            />
-            <span>{hideBalance ? "Show" : "Hide"}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleRefreshBalance}
+              aria-label="Refresh balance"
+              title="Refresh balance"
+              className="inline-flex size-7 items-center justify-center rounded-full bg-white/10 text-slate-200 transition-colors hover:bg-white/20"
+            >
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                strokeWidth={2}
+                className={cn("size-3.5", isRefreshing && "animate-spin")}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setHideBalance((prev) => !prev)}
+              aria-label={hideBalance ? "Show balance" : "Hide balance"}
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:bg-white/20"
+            >
+              <HugeiconsIcon
+                icon={hideBalance ? ViewIcon : ViewOffSlashIcon}
+                strokeWidth={2}
+                className="size-3.5"
+              />
+              <span>{hideBalance ? "Show" : "Hide"}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-2 flex items-baseline gap-1.5">

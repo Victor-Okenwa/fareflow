@@ -8,6 +8,7 @@ import {
   Alert02Icon,
   ArrowUpRight01Icon,
   Copy01Icon,
+  RefreshIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,13 @@ export function DriverWalletCard({
 }) {
   const router = useRouter();
   const [withdrawOpen, setWithdrawOpen] = React.useState(false);
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+
+  function handleRefreshBalance() {
+    setIsRefreshing(true);
+    router.refresh();
+    window.setTimeout(() => setIsRefreshing(false), 600);
+  }
   const [withdrawMode, setWithdrawMode] = React.useState<
     "passenger" | "external"
   >(hasPassengerRole ? "passenger" : "external");
@@ -130,20 +138,35 @@ export function DriverWalletCard({
             />
             <span>Available Driver Balance</span>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setWithdrawOpen(true)}
-            className="h-8 gap-1.5 border-white/20 bg-white/10 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
-          >
-            <HugeiconsIcon
-              icon={ArrowUpRight01Icon}
-              strokeWidth={2.2}
-              className="size-3.5"
-            />
-            <span>Withdraw</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleRefreshBalance}
+              aria-label="Refresh balance"
+              title="Refresh balance"
+              className="inline-flex size-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20"
+            >
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                strokeWidth={2}
+                className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+              />
+            </button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setWithdrawOpen(true)}
+              className="h-8 gap-1.5 border-white/20 bg-white/10 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
+            >
+              <HugeiconsIcon
+                icon={ArrowUpRight01Icon}
+                strokeWidth={2.2}
+                className="size-3.5"
+              />
+              <span>Withdraw</span>
+            </Button>
+          </div>
         </div>
 
         <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-white">
