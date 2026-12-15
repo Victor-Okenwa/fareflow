@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
+import { PumpQrCard } from "@/features/pumps/components/pump-qr-card";
 import { PumpSetupDialog } from "@/features/pumps/components/pump-setup-dialog";
 import { db, pumps } from "@/lib/db";
 import { DEFAULT_ASSET, formatCurrencyDisplay } from "@/lib/currencies";
@@ -71,14 +72,12 @@ async function BusinessPumpsContent() {
                 ) : null}
               </CardHeader>
               <CardContent>
-                <div className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-center">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Code
-                  </p>
-                  <p className="font-mono text-sm font-bold text-foreground">
-                    {pump.qrCode}
-                  </p>
-                </div>
+                <PumpQrCard
+                  stationName={ctx.activeStation?.name ?? "FareFlow Station"}
+                  pumpNumber={pump.pumpNumber}
+                  fuelType={pump.fuelType}
+                  code={pump.qrCode}
+                />
               </CardContent>
             </Card>
           ))}

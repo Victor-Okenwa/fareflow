@@ -15,6 +15,13 @@
       "when": 1796826435173,
       "tag": "0001_lying_tyger_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797358042534,
+      "tag": "0002_tearful_killmonger",
+      "breakpoints": true
     }
   ]
 }

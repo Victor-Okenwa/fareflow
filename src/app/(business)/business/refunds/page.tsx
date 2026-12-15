@@ -31,6 +31,7 @@ async function BusinessRefundsContent() {
           with: {
             payer: { columns: { id: true, fullName: true } },
             pump: true,
+            fuelTransaction: true,
           },
         }),
         db.query.refunds.findMany({
@@ -98,6 +99,11 @@ async function BusinessRefundsContent() {
                       pumpLabel={tx.pump?.pumpNumber ?? "Pump"}
                       remainingSmallest={remainingBig.toString(10)}
                       asset={tx.asset}
+                      pricePerLitreSmallest={
+                        tx.fuelTransaction?.unitPricePerLitre ??
+                        tx.pump?.pricePerLitre ??
+                        null
+                      }
                     />
                   ) : (
                     <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-medium text-muted-foreground">

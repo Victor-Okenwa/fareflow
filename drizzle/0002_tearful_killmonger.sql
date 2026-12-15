@@ -1,0 +1,1 @@
+ALTER TABLE `fuel_transactions` ADD `unit_price_per_litre` text;

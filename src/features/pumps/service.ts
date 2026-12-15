@@ -174,6 +174,7 @@ export async function createFuelTransactionSession(
       driverUserId: input.driverUserId,
       attendantUserId: input.attendantUserId ?? null,
       fuelType: pump.fuelType,
+      unitPricePerLitre: pump.pricePerLitre ?? null,
       litresDispensed: input.litresDispensed?.trim() || null,
       expectedAmount,
       dispensedAmount:

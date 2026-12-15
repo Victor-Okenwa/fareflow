@@ -112,6 +112,7 @@ export const fuelTransactions = sqliteTable(
       .unique()
       .references(() => transactions.id),
     fuelType: text("fuel_type", { enum: FUEL_TYPES }).notNull(),
+    unitPricePerLitre: text("unit_price_per_litre"),
     litresDispensed: text("litres_dispensed"),
     expectedAmount: text("expected_amount").notNull(),
     dispensedAmount: text("dispensed_amount"),

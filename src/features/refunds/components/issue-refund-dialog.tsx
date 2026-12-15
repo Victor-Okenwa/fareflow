@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { formatCurrencyDisplay } from "@/lib/currencies";
+import { formatSmallestUnit } from "@/lib/fiber/hex";
+import { cn } from "@/lib/utils";
 
 const REASON_PRESETS = [
   "Pump dispensed less fuel than paid",
@@ -35,30 +37,79 @@ export function IssueRefundDialog({
   pumpLabel,
   remainingSmallest,
   asset,
+  pricePerLitreSmallest,
 }: {
   originalTransactionId: string;
   payerName: string;
   pumpLabel: string;
   remainingSmallest: string;
   asset: string;
+  pricePerLitreSmallest?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
-  const [amountDisplay, setAmountDisplay] = React.useState("");
+  const [refundMode, setRefundMode] = React.useState<"money" | "litres">(
+    "money"
+  );
+  const [inputValue, setInputValue] = React.useState("");
   const [reason, setReason] = React.useState<string>(REASON_PRESETS[0]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorText, setErrorText] = React.useState<string | null>(null);
 
+  const unitPriceNum = React.useMemo(() => {
+    if (!pricePerLitreSmallest) return null;
+    const n = Number(formatSmallestUnit(pricePerLitreSmallest, 8));
+    return n > 0 && !Number.isNaN(n) ? n : null;
+  }, [pricePerLitreSmallest]);
+
   React.useEffect(() => {
     if (open) {
-      setAmountDisplay("");
+      setRefundMode("money");
+      setInputValue("");
       setReason(REASON_PRESETS[0]);
       setErrorText(null);
     }
   }, [open]);
 
+  const { computedAmountDisplay, conversionHint } = React.useMemo(() => {
+    const cleaned = inputValue.replace(/,/g, "").trim();
+    const num = Number(cleaned);
+    if (!cleaned || Number.isNaN(num) || num <= 0) {
+      return { computedAmountDisplay: "", conversionHint: null };
+    }
+
+    if (refundMode === "money") {
+      const litres = unitPriceNum ? (num / unitPriceNum).toFixed(2) : null;
+      return {
+        computedAmountDisplay: cleaned,
+        conversionHint: litres ? `Equivalent: ~${litres} Litres` : null,
+      };
+    }
+
+    if (!unitPriceNum) {
+      return {
+        computedAmountDisplay: "",
+        conversionHint: "Unit price unavailable for this pump.",
+      };
+    }
+
+    const money = (num * unitPriceNum).toFixed(2);
+    return {
+      computedAmountDisplay: money,
+      conversionHint: `Refund amount: ₦${Number(money).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} (at ₦${unitPriceNum.toLocaleString()}/L)`,
+    };
+  }, [inputValue, refundMode, unitPriceNum]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!computedAmountDisplay) {
+      setErrorText("Enter a valid refund amount.");
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorText(null);
 
@@ -68,7 +119,7 @@ export function IssueRefundDialog({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           originalTransactionId,
-          amountDisplay,
+          amountDisplay: computedAmountDisplay,
           reason,
           idempotencyKey: crypto.randomUUID(),
         }),
@@ -109,9 +160,7 @@ export function IssueRefundDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        render={
-          <Button variant="outline" size="sm" className="gap-1.5" />
-        }
+        render={<Button variant="outline" size="sm" className="gap-1.5" />}
       >
         <HugeiconsIcon
           icon={ArrowReloadHorizontalIcon}
@@ -138,18 +187,62 @@ export function IssueRefundDialog({
             </span>
           </div>
 
+          {unitPriceNum ? (
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setRefundMode("money");
+                  setInputValue("");
+                }}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  refundMode === "money"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                )}
+              >
+                By Money ({asset})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRefundMode("litres");
+                  setInputValue("");
+                }}
+                className={cn(
+                  "rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  refundMode === "litres"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground"
+                )}
+              >
+                By Litres (L)
+              </button>
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
-            <Label htmlFor="refund-amount">Refund Amount ({asset})</Label>
+            <Label htmlFor="refund-amount">
+              {refundMode === "money"
+                ? `Refund Amount (${asset})`
+                : "Refund Volume (Litres)"}
+            </Label>
             <Input
               id="refund-amount"
               type="text"
               inputMode="decimal"
-              value={amountDisplay}
-              onChange={(e) => setAmountDisplay(e.target.value)}
-              placeholder="e.g. 500"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder={refundMode === "money" ? "e.g. 500" : "e.g. 2.5"}
               className="h-10 font-semibold"
               required
             />
+            {conversionHint ? (
+              <p className="text-[11px] font-medium text-muted-foreground">
+                {conversionHint}
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">
@@ -190,7 +283,7 @@ export function IssueRefundDialog({
           ) : null}
 
           <DialogFooter showCloseButton>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting || !computedAmountDisplay}>
               {isSubmitting ? (
                 <>
                   <Spinner className="size-3.5" />
