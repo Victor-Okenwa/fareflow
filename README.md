@@ -1,6 +1,6 @@
 # FareFlow
 
-<p align="center"><strong>Movement made effortless.\</strong> </p>
+<p align="center"><strong>Movement made effortless.</strong> </p>
 
 ## What is FareFlow?
 
@@ -34,7 +34,7 @@ These may seem like small inconveniences individually, but they happen repeatedl
 
 Nigeria is already moving towards a more digitally connected economy, and the growth of electronic payments makes this an important time to solve the problems surrounding everyday mobility payments.
 
-According to the [NITDA Nigeria Tech Outlook 2026](https://nitda.gov.ng/wp-content/uploads/2026/11/NITDA26-NG-TECH-OUTLOOK-compressed.pdf), Nigeria's NIBSS Instant Payment infrastructure processed approximately **8 billion transactions worth ₦1.2 quadrillion in 2025**. The same report puts POS activity at approximately **5.1 billion transactions worth ₦70 trillion**.
+According to the [NITDA Nigeria Tech Outlook 2026](https://nitda.gov.ng/sdm_downloads/nigeria-tech-outlook-report), Nigeria's NIBSS Instant Payment infrastructure processed approximately **8 billion transactions worth ₦1.2 quadrillion in 2025**. The same report puts POS activity at approximately **5.1 billion transactions worth ₦70 trillion**.
 
 These figures show that Nigerians are already becoming comfortable with digital payments across different parts of the economy. However, the opportunity is not simply to introduce another way to transfer money. It is to bring the convenience and reliability of digital payments into everyday transportation and fuel purchases.
 
