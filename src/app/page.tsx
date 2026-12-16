@@ -101,7 +101,7 @@ export default function Home() {
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 text-foreground">
       {/* Gradient Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-secondary to-blue-950 px-6 pb-16 pt-12 h-screen text-white">
+      <section className="relative flex flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-secondary to-blue-950 px-6 pb-16 pt-12 h-screen text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-primary/25 blur-3xl"
@@ -111,11 +111,11 @@ export default function Home() {
           className="pointer-events-none absolute -bottom-24 right-8 h-64 w-64 rounded-full bg-teal-500/20 blur-3xl"
         />
 
-        <div className="relative mx-auto flex max-w-4xl flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-300 backdrop-blur-xs">
+        <div className="relative mx-auto my-auto flex max-w-4xl flex-col items-center text-center animate-in fade-in slide-in-from-bottom-4 duration-700">
+          {/* <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1 text-xs font-medium text-teal-300 backdrop-blur-xs">
             <span className="size-2 animate-pulse rounded-full bg-teal-400" />
             <span>Instant Mobility &amp; Station Payments</span>
-          </div>
+          </div> */}
 
           <div className="mb-4 flex items-center gap-3">
             <div className="rounded-2xl bg-white p-2 shadow-lg">
