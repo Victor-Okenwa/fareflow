@@ -137,20 +137,29 @@ void renderFailedScreen(const String& reason) {
 }
 
 void playSuccessChime() {
-  tone(BUZZER_PIN, CHIME_TONE_1, 110);
-  delay(130);
-  tone(BUZZER_PIN, CHIME_TONE_2, 110);
-  delay(130);
-  tone(BUZZER_PIN, CHIME_TONE_3, 220);
+  tone(BUZZER_PIN, CHIME_TONE_1);
+  delay(120);
+  noTone(BUZZER_PIN);
+  delay(20);
+
+  tone(BUZZER_PIN, CHIME_TONE_2);
+  delay(120);
+  noTone(BUZZER_PIN);
+  delay(20);
+
+  tone(BUZZER_PIN, CHIME_TONE_3);
   delay(240);
   noTone(BUZZER_PIN);
 }
 
 void playFailTone() {
-  tone(BUZZER_PIN, FAIL_TONE, 180);
+  tone(BUZZER_PIN, FAIL_TONE);
+  delay(180);
+  noTone(BUZZER_PIN);
+  delay(40);
+
+  tone(BUZZER_PIN, FAIL_TONE);
   delay(220);
-  tone(BUZZER_PIN, FAIL_TONE, 220);
-  delay(240);
   noTone(BUZZER_PIN);
 }
 
