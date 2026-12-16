@@ -1,6 +1,6 @@
 /*
- * FareFlow — Virtual ESP32 Payment Confirmation Beacon (Wokwi Firmware)
- * ----------------------------------------------------------------------
+ * FareFlow — Virtual ESP32 Payment Confirmation Beacon (Wokwi Demo Firmware)
+ * ---------------------------------------------------------------------------
  * Target Wokwi Project: https://wokwi.com/projects/482391944466963457
  *
  * Wiring (matches diagram.json):
@@ -13,17 +13,19 @@
  *   - Adafruit SSD1306
  *   - Adafruit GFX Library
  *
- * Supported Serial Commands (115200 baud, newline-terminated):
- *   - CONFIRM|<VEHICLE_CODE>|<AMOUNT>|<RECEIPT_REF>
- *       Example: CONFIRM|KK-482KK|NGN 200.00|FF-1A2B3C
- *   - FAIL|<REASON>
- *       Example: FAIL|Payment not verified
- *   - PING
- *       Replies: PONG|FAREFLOW_BEACON_READY
+ * Automated Hackathon Demo Sequence (runs automatically on Start Simulation):
+ *   1. Boots into READY / Broadcasting state for KK-829 (ENU82932)
+ *   2. After 5 seconds, simulates verified Fiber NGN payment:
+ *        - Passenger: Samson Gbenga
+ *        - Driver:    Victor Okenwa (KK-829 / ENU82932)
+ *        - Amount:    NGN 500.00
+ *      -> Updates OLED, sounds 3-tone chime on GPIO 26, lights LED for 8s,
+ *         then returns to READY standby.
  *
- * NOTE: BLE discovery is simulated inside the FareFlow web app because Wokwi
- * does not emulate ESP32 BLE radio advertising. Payment settlement runs on the
- * FareFlow server via Fiber Network RPC before emitting CONFIRM| payloads.
+ * Also supports Serial Monitor commands (115200 baud):
+ *   - CONFIRM|<VEHICLE_CODE>|<AMOUNT>|<PAYER_OR_REF>
+ *   - FAIL|<REASON>
+ *   - PING
  */
 
 #include <Wire.h>
@@ -43,8 +45,15 @@ const int CHIME_TONE_2 = 1319; // E6
 const int CHIME_TONE_3 = 1568; // G6
 const int FAIL_TONE = 330;     // E4
 
+const unsigned long DEMO_DELAY_MS = 5000;
 const unsigned long CONFIRM_DISPLAY_MS = 8000;
 const unsigned long FAIL_DISPLAY_MS = 4000;
+
+// Demo vehicle & fare details
+const char* DEMO_VEHICLE_CODE = "KK-829";
+const char* DEMO_PLATE_NUMBER = "ENU82932";
+const char* DEMO_PAYER_NAME   = "Samson Gbenga";
+const char* DEMO_AMOUNT       = "NGN 500.00";
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 
@@ -56,10 +65,8 @@ enum BeaconState {
 
 BeaconState currentState = STATE_STANDBY;
 unsigned long stateEnteredAtMs = 0;
-
-String activeVehicleCode = "READY";
-String activeAmount = "";
-String activeRef = "";
+unsigned long bootAtMs = 0;
+bool demoTriggered = false;
 
 void renderStandbyScreen() {
   display.clearDisplay();
@@ -73,20 +80,22 @@ void renderStandbyScreen() {
 
   // Main state
   display.setTextSize(2);
-  display.setCursor(0, 20);
+  display.setCursor(0, 18);
   display.println("READY");
 
-  // Footer
+  // Broadcasting details
   display.setTextSize(1);
-  display.setCursor(0, 44);
-  display.println("Waiting for verified");
-  display.setCursor(0, 54);
-  display.println("Fiber NGN fare...");
+  display.setCursor(0, 40);
+  display.print("Broadcasting: ");
+  display.println(DEMO_VEHICLE_CODE);
+  display.setCursor(0, 52);
+  display.print("Plate: ");
+  display.println(DEMO_PLATE_NUMBER);
 
   display.display();
 }
 
-void renderConfirmedScreen(const String& vehicleCode, const String& amount, const String& ref) {
+void renderConfirmedScreen(const String& vehicleCode, const String& amount, const String& payerOrRef) {
   display.clearDisplay();
   display.setTextColor(SSD1306_WHITE);
 
@@ -100,18 +109,20 @@ void renderConfirmedScreen(const String& vehicleCode, const String& amount, cons
   // Main amount
   display.setTextColor(SSD1306_WHITE);
   display.setTextSize(2);
-  display.setCursor(0, 19);
+  display.setCursor(0, 18);
   display.println(amount);
 
-  // Vehicle short code & receipt ref
+  // Payer & Vehicle details
   display.setTextSize(1);
-  display.setCursor(0, 42);
-  display.print("Vehicle: ");
-  display.println(vehicleCode);
+  display.setCursor(0, 40);
+  display.print("From: ");
+  display.println(payerOrRef);
 
-  display.setCursor(0, 54);
-  display.print("Ref: ");
-  display.println(ref);
+  display.setCursor(0, 52);
+  display.print("Veh: ");
+  display.print(vehicleCode);
+  display.print(" | ");
+  display.println(DEMO_PLATE_NUMBER);
 
   display.display();
 }
@@ -163,6 +174,34 @@ void playFailTone() {
   noTone(BUZZER_PIN);
 }
 
+void triggerConfirmed(const String& vehicleCode, const String& amount, const String& payerOrRef) {
+  currentState = STATE_CONFIRMED;
+  stateEnteredAtMs = millis();
+
+  digitalWrite(LED_PIN, HIGH);
+  renderConfirmedScreen(vehicleCode, amount, payerOrRef);
+  playSuccessChime();
+
+  Serial.print("ACK|CONFIRM|");
+  Serial.print(vehicleCode);
+  Serial.print("|");
+  Serial.print(amount);
+  Serial.print("|");
+  Serial.println(payerOrRef);
+}
+
+void triggerFailed(const String& reason) {
+  currentState = STATE_FAILED;
+  stateEnteredAtMs = millis();
+
+  digitalWrite(LED_PIN, LOW);
+  renderFailedScreen(reason);
+  playFailTone();
+
+  Serial.print("ACK|FAIL|");
+  Serial.println(reason);
+}
+
 void handleSerialCommand(String line) {
   line.trim();
   if (line.length() == 0) return;
@@ -177,31 +216,15 @@ void handleSerialCommand(String line) {
     int p2 = line.indexOf('|', p1 + 1);
     int p3 = line.indexOf('|', p2 + 1);
 
-    String code = (p1 != -1 && p2 != -1) ? line.substring(p1 + 1, p2) : "VEHICLE";
-    String amount = (p2 != -1 && p3 != -1) ? line.substring(p2 + 1, p3) : (p2 != -1 ? line.substring(p2 + 1) : "PAID");
-    String ref = (p3 != -1) ? line.substring(p3 + 1) : "VERIFIED";
+    String code = (p1 != -1 && p2 != -1) ? line.substring(p1 + 1, p2) : DEMO_VEHICLE_CODE;
+    String amount = (p2 != -1 && p3 != -1) ? line.substring(p2 + 1, p3) : (p2 != -1 ? line.substring(p2 + 1) : DEMO_AMOUNT);
+    String payerOrRef = (p3 != -1) ? line.substring(p3 + 1) : DEMO_PAYER_NAME;
 
     code.trim();
     amount.trim();
-    ref.trim();
+    payerOrRef.trim();
 
-    activeVehicleCode = code;
-    activeAmount = amount;
-    activeRef = ref;
-
-    currentState = STATE_CONFIRMED;
-    stateEnteredAtMs = millis();
-
-    digitalWrite(LED_PIN, HIGH);
-    renderConfirmedScreen(activeVehicleCode, activeAmount, activeRef);
-    playSuccessChime();
-
-    Serial.print("ACK|CONFIRM|");
-    Serial.print(activeVehicleCode);
-    Serial.print("|");
-    Serial.print(activeAmount);
-    Serial.print("|");
-    Serial.println(activeRef);
+    triggerConfirmed(code, amount, payerOrRef);
     return;
   }
 
@@ -209,16 +232,7 @@ void handleSerialCommand(String line) {
     String reason = line.substring(5);
     reason.trim();
     if (reason.length() == 0) reason = "Not confirmed";
-
-    currentState = STATE_FAILED;
-    stateEnteredAtMs = millis();
-
-    digitalWrite(LED_PIN, LOW);
-    renderFailedScreen(reason);
-    playFailTone();
-
-    Serial.print("ACK|FAIL|");
-    Serial.println(reason);
+    triggerFailed(reason);
     return;
   }
 
@@ -239,11 +253,18 @@ void setup() {
     }
   }
 
+  bootAtMs = millis();
   renderStandbyScreen();
-  Serial.println("FAREFLOW_BEACON_READY|115200");
+  Serial.println("FAREFLOW_BEACON_READY|KK-829|ENU82932");
 }
 
 void loop() {
+  // Automated 5-second hackathon demo trigger: Samson Gbenga -> Victor Okenwa (KK-829)
+  if (!demoTriggered && (millis() - bootAtMs >= DEMO_DELAY_MS)) {
+    demoTriggered = true;
+    triggerConfirmed(DEMO_VEHICLE_CODE, DEMO_AMOUNT, DEMO_PAYER_NAME);
+  }
+
   if (Serial.available() > 0) {
     String incoming = Serial.readStringUntil('\n');
     handleSerialCommand(incoming);
