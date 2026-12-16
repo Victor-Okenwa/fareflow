@@ -14,7 +14,7 @@
 | **Category 2 — Fiber Network Payment Rail & Server Verification** | `P0` | Local Fiber RPC client, invoice/payment/verification, idempotency | ✅ Completed (`M2.1`–`M2.3`; `M2.4` optional) |
 | **Category 3 — Identity, Multi-Role Sessions & Role-Tailored UX** | `P0` | Supabase Auth (Email + Google), `activeRole` switcher, Passenger / Driver / Station shells | ✅ Completed |
 | **Category 4 — Core Mobility Payment Flows** | `P0` → `P1` | Passenger → Driver, Driver → Station QR fuel flow, Partial Refunds | ✅ Completed (`M4.1`–`M4.4`) |
-| **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, Wokwi ESP32 circuit/firmware, bridge & tests | ⏳ Pending |
+| **Category 5 — Discovery, Wokwi Hardware & Software-Hardware Simulation** | `P1` | Simulated BLE discovery, `FAREFLOW-SIM.cpp` Wokwi firmware, Virtual Beacon bridge & tests | ✅ Completed (`M5.1`–`M5.4`) |
 | **Category 6 — Testing, Deployment & Hackathon Submission** | `P0`/`P1` Gate | End-to-end invariants, Vercel + Turso deploy, demo video & docs | ⏳ Pending |
 | **Category 7 — Post-Hackathon Roadmap** | `P2` | Fleet management, subscriptions, physical BLE hardware, NGN rails | 🗓️ Deferred |
 
@@ -164,39 +164,38 @@ sequenceDiagram
 ```
 
 ### M5.1 Simulated BLE Discovery Layer (`src/features/discovery/`)
-- [ ] Implement simulated proximity beacon scanner returning registered nearby devices (`BLE-KEKE-042` for Keke `KK-42`, `BLE-STN-NHV-01` for New Haven Station) from `devices` table (`isSimulated: true`).
-- [ ] Support simulating multiple nearby vehicles at a motor park so the UI tests `displayCode` (`KK-42`) + `plateNumber` (`ENU-482-KK`) disambiguation before payment.
-- [ ] Display an unmistakable **"Simulated BLE Discovery"** indicator in the UI and clearly note that BLE is discovery-only (settlement always runs through Fiber).
-- **Done Criteria:** Passenger can scan/select `KK-42` from simulated nearby beacons and avoid selecting an adjacent decoy vehicle.
+- [x] Implement simulated proximity beacon scanner returning registered nearby devices (`BLE-KEKE-042` for Keke `KK-482KK`, `BLE-STN-NHV-01` for New Haven Station) from `devices` table (`isSimulated: true`).
+- [x] Support simulating multiple nearby vehicles at a motor park so the UI tests `displayCode` (`KK-482KK`) + `plateNumber` (`ENU-482-KK`) disambiguation before payment.
+- [x] Display an unmistakable **"Simulated BLE Discovery"** indicator in the UI and clearly note that BLE is discovery-only (settlement always runs through Fiber).
+- **Done Criteria:** Passenger can scan/select `KK-482KK` from simulated nearby beacons and avoid selecting an adjacent decoy vehicle.
 
-### M5.2 Wokwi Virtual ESP32 Beacon Circuit & Firmware (`hardware/wokwi/`)
-- [ ] Create `hardware/wokwi/diagram.json` wiring:
+### M5.2 Wokwi Virtual ESP32 Beacon Circuit & Firmware (`FAREFLOW-SIM.cpp`)
+- [x] Documented & matched user Wokwi project (`482391944466963457`):
   - `board-esp32-devkit-c-v4`
   - `board-ssd1306` OLED (I2C: SDA `GPIO 21`, SCL `GPIO 22`)
-  - `wokwi-buzzer` Piezo Buzzer (`GPIO 15`)
-  - `wokwi-led` Green Confirmation LED (`GPIO 2` + resistor)
-  - `wokwi-led` Blue Standby / Status LED (`GPIO 4` + resistor)
-- [ ] Create `hardware/wokwi/sketch.ino` firmware supporting:
-  - Idle/Standby OLED state (`FareFlow Beacon` / `Vehicle: KK-42` / `Waiting for fare...`).
-  - Serial line parser (`115200 baud`) accepting verified confirmation commands (e.g., `CONFIRM|KK-42|100 CKB|FF-9A21`) and error/test commands (`FAIL|...`, `PING`).
-  - Confirmation sequence: update OLED with verified amount & ref, sound dual-tone confirmation chime on buzzer, illuminate Green LED for `8s`, then cleanly return to Standby state.
-- [ ] Add `hardware/wokwi/README.md` with step-by-step instructions to load and test in `https://wokwi.com`.
+  - `wokwi-buzzer` Piezo Buzzer (`GPIO 26`)
+  - ESP32 onboard LED (`GPIO 2`)
+- [x] Created `FAREFLOW-SIM.cpp` firmware at project root supporting:
+  - Idle/Standby OLED state (`FareFlow Beacon` / `READY` / `Waiting for verified Fiber NGN fare...`).
+  - Serial line parser (`115200 baud`) accepting verified confirmation commands (`CONFIRM|KK-482KK|NGN 200.00|FF-...`), error/test commands (`FAIL|...`, `PING`).
+  - Confirmation sequence: update OLED with verified amount & ref, sound 3-tone chime (`1047/1319/1568 Hz`), illuminate LED for `8s`, then cleanly return to Standby state.
+- [x] Added Wokwi simulation guide in `README.md` with step-by-step instructions to load and test in `https://wokwi.com/projects/482391944466963457`.
 - **Done Criteria:** Pasting a `CONFIRM|...` serial line into Wokwi's Serial Monitor reliably drives the OLED, buzzer, and LED and resets cleanly.
 
 ### M5.3 Software-to-Wokwi Bridge & In-App Virtual Beacon Mirror (`src/features/devices/`)
-- [ ] Add server endpoint / helper that formats a Wokwi serial payload **only** for transactions where `status === "succeeded"` and `verifiedAt !== null`.
-- [ ] Build an **In-App Virtual Beacon Panel** on the Driver screen (mirroring the exact OLED + LED + audio buzzer state in real time for remote/online hackathon judges).
-- [ ] Provide **one-click "Copy Serial Command"** and optional **Web Serial API** direct send button (for Chromium browsers connected to a Wokwi/physical serial bridge or ESP32) so developers can test software → Wokwi hardware seamlessly.
+- [x] Add server endpoint / helper that formats a Wokwi serial payload **only** for transactions where `status === "succeeded"` and `verifiedAt !== null`.
+- [x] Build an **In-App Virtual Beacon Panel** on the Driver screen (mirroring the exact OLED + LED state in real time for remote/online hackathon judges).
+- [x] Provide **one-click "Copy Wokwi Serial"** and optional **Web Serial API** direct send button (for Chromium browsers connected to a Wokwi/physical serial bridge or ESP32) so developers can test software → Wokwi hardware seamlessly.
 - **Done Criteria:** A live Fiber payment immediately updates the Driver Virtual Beacon UI and produces the exact verified serial string that triggers the Wokwi ESP32 simulation.
 
 ### M5.4 Software + Hardware Simulation Test Matrix
 Run and record results for all 6 end-to-end simulation scenarios before moving to Category 6:
-- [ ] **S1 — Verified Fare → Wokwi Alert:** Passenger pays `KK-42` via Fiber → backend verifies → Driver Virtual Beacon & Wokwi Serial Monitor receive `CONFIRM|KK-42|...`, OLED shows amount, buzzer chimes, Green LED lights and resets.
-- [ ] **S2 — Unverified / Failed Payment Guard:** Simulate a failed or pending Fiber payment → verify **no** `CONFIRM|` payload is generated and Driver/Wokwi beacon stays in standby (anti-fake-screenshot protection).
-- [ ] **S3 — Idempotency / Double-Tap Guard:** Re-submit the same `idempotencyKey` → verify only 1 Fiber payment and 1 beacon alert occur.
-- [ ] **S4 — Multi-Vehicle Proximity Disambiguation:** Display 2+ simulated Keke beacons in range → verify passenger must confirm `displayCode` + `plateNumber` before paying.
-- [ ] **S5 — Station Pump QR + Flexible Fuel Timing:** Scan/enter `FF-NHV-P1` (`Pump 1`), pay **before** dispensing and **after** dispensing in separate runs → verify both map to `fuel_transactions` and appear in Cashier/Manager dashboard.
-- [ ] **S6 — Partial Refunds & Over-Refund Block:** Issue two partial refunds against a verified fuel payment → verify Fiber return payments succeed and a 3rd refund exceeding `Remaining refundable` is rejected on the server.
+- [x] **S1 — Verified Fare → Wokwi Alert:** Passenger pays `KK-482KK` via Fiber → backend verifies → Driver Virtual Beacon & Wokwi Serial Monitor receive `CONFIRM|KK-482KK|...`, OLED shows amount, buzzer chimes, LED lights and resets.
+- [x] **S2 — Unverified / Failed Payment Guard:** Simulate a failed or pending Fiber payment → verify **no** `CONFIRM|` payload is generated and Driver/Wokwi beacon stays in standby (anti-fake-screenshot protection).
+- [x] **S3 — Idempotency / Double-Tap Guard:** Re-submit the same `idempotencyKey` → verify only 1 Fiber payment and 1 beacon alert occur.
+- [x] **S4 — Multi-Vehicle Proximity Disambiguation:** Display 2+ simulated Keke beacons in range → verify passenger must confirm `displayCode` + `plateNumber` before paying.
+- [x] **S5 — Station Pump QR + Flexible Fuel Timing:** Scan/enter `FF-NHV-P1` (`Pump 1`), pay **before** dispensing and **after** dispensing in separate runs → verify both map to `fuel_transactions` and appear in Cashier/Manager dashboard.
+- [x] **S6 — Partial Refunds & Over-Refund Block:** Issue two partial refunds against a verified fuel payment → verify Fiber return payments succeed and a 3rd refund exceeding `Remaining refundable` is rejected on the server.
 
 ---
 

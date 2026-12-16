@@ -3,14 +3,17 @@
 import * as React from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  Alert02Icon,
   ArrowRight01Icon,
   Car01Icon,
+  RefreshIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { NearbyVehicleItem } from "@/features/vehicles/service";
+import { Spinner } from "@/components/ui/spinner";
+import type { SimulatedBleDiscoveredVehicle } from "@/features/discovery/service";
 import { formatCurrencyDisplay } from "@/lib/currencies";
 import { FarePaymentDialog } from "./fare-payment-dialog";
 
@@ -18,12 +21,14 @@ export function PassengerFareDiscovery({
   vehicles,
   currentUserId,
 }: {
-  vehicles: NearbyVehicleItem[];
+  vehicles: SimulatedBleDiscoveredVehicle[];
   currentUserId: string;
 }) {
   const [query, setQuery] = React.useState("");
+  const [isScanning, setIsScanning] = React.useState(false);
+  const [scanTick, setScanTick] = React.useState(0);
   const [selectedVehicle, setSelectedVehicle] =
-    React.useState<NearbyVehicleItem | null>(null);
+    React.useState<SimulatedBleDiscoveredVehicle | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
 
   const filtered = React.useMemo(() => {
@@ -34,11 +39,20 @@ export function PassengerFareDiscovery({
         v.displayCode.toLowerCase().includes(q) ||
         v.plateNumber.toLowerCase().includes(q) ||
         (v.routeLabel?.toLowerCase().includes(q) ?? false) ||
+        (v.beaconCode?.toLowerCase().includes(q) ?? false) ||
         v.driver.fullName.toLowerCase().includes(q)
     );
   }, [query, vehicles]);
 
-  function openPaymentFor(vehicle: NearbyVehicleItem) {
+  function triggerSimulatedScan() {
+    setIsScanning(true);
+    window.setTimeout(() => {
+      setScanTick((t) => t + 1);
+      setIsScanning(false);
+    }, 500);
+  }
+
+  function openPaymentFor(vehicle: SimulatedBleDiscoveredVehicle) {
     setSelectedVehicle(vehicle);
     setDialogOpen(true);
   }
@@ -55,11 +69,47 @@ export function PassengerFareDiscovery({
             Okada before paying.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 text-[10px] font-medium text-teal-700">
-          <span className="size-1.5 rounded-full bg-teal-500" />
-          Simulated BLE Scan
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-500/30 bg-teal-500/10 px-2.5 py-0.5 text-[10px] font-medium text-teal-700">
+            <span className="size-1.5 rounded-full bg-teal-500" />
+            Simulated BLE{scanTick > 0 ? ` · ${filtered.length} found` : ""}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={triggerSimulatedScan}
+            disabled={isScanning}
+            className="gap-1"
+          >
+            {isScanning ? (
+              <Spinner className="size-3" />
+            ) : (
+              <HugeiconsIcon
+                icon={RefreshIcon}
+                strokeWidth={2}
+                className="size-3"
+              />
+            )}
+            <span>{isScanning ? "Scanning…" : "Scan"}</span>
+          </Button>
+        </div>
       </div>
+
+      {filtered.length >= 2 ? (
+        <div className="flex items-start gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-[11px] text-foreground">
+          <HugeiconsIcon
+            icon={Alert02Icon}
+            strokeWidth={2}
+            className="mt-0.5 size-3.5 shrink-0 text-primary"
+          />
+          <span>
+            Multiple beacons detected nearby. Always confirm both the{" "}
+            <strong>Short Code</strong> and <strong>Plate Number</strong> on the
+            vehicle before paying.
+          </span>
+        </div>
+      ) : null}
 
       <div className="relative">
         <HugeiconsIcon
@@ -88,7 +138,6 @@ export function PassengerFareDiscovery({
         <div className="space-y-2.5">
           {filtered.map((vehicle) => {
             const isOwnVehicle = vehicle.driverUserId === currentUserId;
-            const beacon = vehicle.devices[0];
             const firstName = vehicle.driver.fullName.split(" ")[0];
 
             return (
@@ -98,7 +147,7 @@ export function PassengerFareDiscovery({
               >
                 <CardContent className="flex items-center justify-between gap-3 py-3.5">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 font-mono text-xs font-bold text-white">
                         <HugeiconsIcon
                           icon={Car01Icon}
@@ -110,9 +159,9 @@ export function PassengerFareDiscovery({
                       <span className="font-mono text-xs font-semibold text-foreground">
                         {vehicle.plateNumber}
                       </span>
-                      {beacon ? (
+                      {vehicle.beaconCode ? (
                         <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          {beacon.deviceCode}
+                          {vehicle.beaconCode} ({vehicle.simulatedDistanceLabel})
                         </span>
                       ) : null}
                     </div>

@@ -84,3 +84,26 @@ curl -sS -X POST http://127.0.0.1:8227 \
 2. Copy `result.invoice_address` from the response.
 3. On `/passenger`, click **Withdraw**, paste the invoice string, optionally click **Check Amount**, and click **Confirm Withdrawal**.
 4. FareFlow verifies `amount <= availableBalance` on the server with `BigInt`, dispatches `send_payment` from `8229`, and opens the verified receipt.
+
+---
+
+## Wokwi Hardware Simulation & Live Demo Guide
+
+FareFlow separates **real payment settlement** from **simulated discovery and virtual hardware**:
+
+| Component | Status | How It Runs |
+|---|---|---|
+| **Fiber Payments (`NGN` xUDT)** | **Live / Real** | Server-side JSON-RPC to dual Fiber nodes (`8227` / `8229`) with backend preimage/invoice verification. |
+| **BLE Beacon Discovery** | **Simulated (Disclosed)** | Simulates vehicle (`BLE-KEKE-042`) and station (`BLE-STN-NHV-01`) beacons (`isSimulated: true`) for proximity UX; never performs offline settlement. |
+| **Wokwi ESP32 Vehicle Beacon** | **Simulated (Disclosed)** | Virtual `ESP32 DevKitC v4` + `128x64 I2C SSD1306 OLED` (`GPIO 21` SDA, `GPIO 22` SCL) + `Piezo Buzzer` (`GPIO 26`) + onboard LED (`GPIO 2`). |
+
+### How We Use Wokwi With FareFlow
+Wokwi does not emulate ESP32 BLE radios and runs its browser simulator in an isolated sandbox. To preserve anti-fake-screenshot security, FareFlow generates a `CONFIRM|...` serial command **only after** the backend confirms settlement with Fiber Network (`status === "succeeded"` and `verifiedAt !== null`).
+
+1. Open our Wokwi circuit: **[For FlareFlow BLE](https://wokwi.com/projects/482391944466963457)** (or create an ESP32 project with an SSD1306 I2C OLED on `GPIO 21/22` and a buzzer on `GPIO 26`).
+2. Copy the firmware from [`FAREFLOW-SIM.cpp`](./FAREFLOW-SIM.cpp) into `sketch.ino` in Wokwi, confirm `libraries.txt` contains `Adafruit SSD1306` and `Adafruit GFX Library`, and click **Start Simulation**. The OLED boots to **`READY`**.
+3. Open FareFlow in another tab (`/passenger` and `/driver`). Select a nearby vehicle (`KK-482KK` / `ENU-482-KK`) and pay the fare using live Fiber NGN.
+4. On `/driver`, the **In-App Virtual Beacon** chimes and updates immediately alongside a **Copy Serial Command** button (e.g. `CONFIRM|KK-482KK|NGN 200.00|FF-1A2B3C`).
+5. Paste that line into Wokwi's **Serial Monitor** and press `Enter`:
+   - The `128x64` OLED switches to **`FARE VERIFIED`**, displaying the amount, vehicle code, and receipt reference.
+   - The piezo buzzer (`GPIO 26`) plays a 3-note confirmation chime and the ESP32 onboard LED (`GPIO 2`) illuminates for `8 seconds`, then resets cleanly back to **`READY`**.

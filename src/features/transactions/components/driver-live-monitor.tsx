@@ -17,6 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DriverVirtualBeacon } from "@/features/devices/components/driver-virtual-beacon";
 import type { VerifiedDriverConfirmationItem } from "../queries";
 
 interface ConfirmationsPollResponse {
@@ -256,6 +257,12 @@ export function DriverLiveMonitor({
         </Card>
       ) : null}
 
+      <DriverVirtualBeacon
+        latestConfirmed={fares[0] ?? null}
+        activeSpotlight={spotlight}
+        vehicleSummary={primaryVehicleSummary}
+      />
+
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
@@ -282,7 +289,7 @@ export function DriverLiveMonitor({
               {fares.slice(0, 8).map((tx) => (
                 <Link
                   key={tx.id}
-                  href={`/passenger/receipt/${tx.id}`}
+                  href={`/driver/receipt/${tx.id}`}
                   className="block"
                 >
                   <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2.5 transition-colors hover:border-primary/40">

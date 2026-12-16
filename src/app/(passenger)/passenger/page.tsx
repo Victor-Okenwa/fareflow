@@ -10,7 +10,7 @@ import {
   describeUserTransaction,
   getUserWalletBalanceSummary,
 } from "@/features/transactions/queries";
-import { getNearbyActiveVehicles } from "@/features/vehicles/service";
+import { scanSimulatedNearbyVehicles } from "@/features/discovery/service";
 import { db, transactions } from "@/lib/db";
 import { formatCurrencyDisplay } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,7 @@ async function PassengerHomeContent() {
 
   const [walletBalance, nearbyVehicles, recentTxs] = await Promise.all([
     getUserWalletBalanceSummary({ userId: ctx.user.id }),
-    getNearbyActiveVehicles(),
+    scanSimulatedNearbyVehicles(),
     db.query.transactions.findMany({
       where: or(
         eq(transactions.payerUserId, ctx.user.id),
