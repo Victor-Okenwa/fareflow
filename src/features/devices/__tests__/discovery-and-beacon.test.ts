@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { buildWokwiSerialCommand } from "@/features/devices/beacon-payload";
+import {
+  resolveStationMapPosition,
+  resolveVehicleMapPosition,
+} from "@/features/discovery/map-coordinates";
 import { scanSimulatedNearbyVehicles } from "@/features/discovery/service";
 import { upsertDriverVehicle } from "@/features/vehicles/service";
 import * as schema from "@/lib/db/schema";
@@ -121,5 +125,27 @@ describe("Category 5 Simulated BLE discovery and Wokwi beacon bridge", () => {
       "KK-482KK",
       "KK-915AA",
     ]);
+  });
+
+  it("resolves deterministic Enugu coordinates for driver beacons and filling stations", () => {
+    const v1 = resolveVehicleMapPosition({
+      id: "veh-1",
+      routeLabel: "Ogbete Main Market → New Haven",
+    });
+    const v2 = resolveVehicleMapPosition({
+      id: "veh-2",
+      routeLabel: "Ogbete Main Market → New Haven",
+    });
+    const stn = resolveStationMapPosition({
+      id: "demo-station-newhaven",
+      name: "FareFlow Demo Station — New Haven",
+      address: "24 Chime Avenue, New Haven",
+    });
+
+    expect(v1.isSimulatedLocation).toBe(true);
+    expect(v1.lat > 6.3).toBe(true);
+    expect(v1.lng > 7.4).toBe(true);
+    expect(v1.lat).not.toBe(v2.lat);
+    expect(stn.areaLabel).toBe("New Haven");
   });
 });

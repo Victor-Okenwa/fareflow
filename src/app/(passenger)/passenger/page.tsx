@@ -11,6 +11,7 @@ import {
   getUserWalletBalanceSummary,
 } from "@/features/transactions/queries";
 import { scanSimulatedNearbyVehicles } from "@/features/discovery/service";
+import { getActiveStationsWithPumps } from "@/features/stations/service";
 import { db, transactions } from "@/lib/db";
 import { formatCurrencyDisplay } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,10 @@ async function PassengerHomeContent() {
   const ctx = await requireRoleContext(["passenger"]);
   const firstName = ctx.user.fullName.split(" ")[0] || "Traveler";
 
-  const [walletBalance, nearbyVehicles, recentTxs] = await Promise.all([
+  const [walletBalance, nearbyVehicles, stations, recentTxs] = await Promise.all([
     getUserWalletBalanceSummary({ userId: ctx.user.id }),
     scanSimulatedNearbyVehicles(),
+    getActiveStationsWithPumps(),
     db.query.transactions.findMany({
       where: or(
         eq(transactions.payerUserId, ctx.user.id),
@@ -51,6 +53,7 @@ async function PassengerHomeContent() {
 
       <PassengerFareDiscovery
         vehicles={nearbyVehicles}
+        stations={stations}
         currentUserId={ctx.user.id}
       />
 

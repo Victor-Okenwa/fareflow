@@ -13,17 +13,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { PassengerTransitMap } from "@/features/discovery/components/passenger-transit-map";
+import type { MapStationItem } from "@/features/discovery/components/passenger-transit-map-client";
 import type { SimulatedBleDiscoveredVehicle } from "@/features/discovery/service";
 import { formatCurrencyDisplay } from "@/lib/currencies";
+import { cn } from "@/lib/utils";
 import { FarePaymentDialog } from "./fare-payment-dialog";
 
 export function PassengerFareDiscovery({
   vehicles,
+  stations,
   currentUserId,
 }: {
   vehicles: SimulatedBleDiscoveredVehicle[];
+  stations: MapStationItem[];
   currentUserId: string;
 }) {
+  const [viewMode, setViewMode] = React.useState<"list" | "map">("list");
   const [query, setQuery] = React.useState("");
   const [isScanning, setIsScanning] = React.useState(false);
   const [scanTick, setScanTick] = React.useState(0);
@@ -93,6 +99,32 @@ export function PassengerFareDiscovery({
             )}
             <span>{isScanning ? "Scanning…" : "Scan"}</span>
           </Button>
+          <div className="inline-flex rounded-md border bg-muted/50 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "rounded px-2 py-0.5 font-medium transition-colors",
+                viewMode === "list"
+                  ? "bg-background text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("map")}
+              className={cn(
+                "rounded px-2 py-0.5 font-medium transition-colors",
+                viewMode === "map"
+                  ? "bg-background text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Map
+            </button>
+          </div>
         </div>
       </div>
 
@@ -126,7 +158,14 @@ export function PassengerFareDiscovery({
         />
       </div>
 
-      {filtered.length === 0 ? (
+      {viewMode === "map" ? (
+        <PassengerTransitMap
+          vehicles={filtered}
+          stations={stations}
+          currentUserId={currentUserId}
+          onSelectVehicle={openPaymentFor}
+        />
+      ) : filtered.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-xs text-muted-foreground">
             {vehicles.length === 0
