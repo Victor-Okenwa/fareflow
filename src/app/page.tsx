@@ -154,12 +154,23 @@ export default function Home() {
               <HomeAuthActions />
             </Suspense>
 
-            <Link
-              href="/api/fiber/status"
-              className="text-xs font-medium text-slate-300 underline-offset-4 transition-colors hover:text-teal-300 hover:underline"
-            >
-              View Payment Network Status
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium text-slate-300">
+              <Link
+                href="/api/fiber/status"
+                className="underline-offset-4 transition-colors hover:text-teal-300 hover:underline"
+              >
+                View Payment Network Status
+              </Link>
+              <span aria-hidden="true" className="text-white/30">
+                •
+              </span>
+              <Link
+                href="/live-vs-simulated"
+                className="underline-offset-4 transition-colors hover:text-teal-300 hover:underline"
+              >
+                Live vs. Simulated
+              </Link>
+            </div>
           </div>
         </div>
       </section>
