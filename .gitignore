@@ -48,3 +48,6 @@ next-env.d.ts
 
 # local secondary fiber node data
 /.fiber-node2/
+
+# local hackathon demo script
+demo-script.txt
