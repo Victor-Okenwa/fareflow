@@ -8,7 +8,7 @@ import {
 
 export function DemoModeBadge() {
   return (
-    <div className="fixed bottom-3 left-3 z-50">
+    <div className="fixed bottom-3 left-3 z-50 hidden md:block">
       <Popover>
         <PopoverTrigger
           render={

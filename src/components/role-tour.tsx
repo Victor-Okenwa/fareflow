@@ -61,7 +61,7 @@ export function RoleTour({ role, steps }: RoleTourProps) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-3 right-3 z-40 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-semibold text-foreground shadow-md transition-colors hover:bg-muted"
+        className="fixed bottom-3 right-3 z-40 hidden rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-semibold text-foreground shadow-md transition-colors hover:bg-muted md:inline-flex"
       >
         Take Tour
       </button>
