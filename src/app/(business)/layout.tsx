@@ -12,12 +12,12 @@ import { requireRoleContext } from "@/features/authentication/session";
 
 const BUSINESS_TOUR_STEPS: RoleTourStep[] = [
   {
-    target: '[data-tour="business-main"]',
+    target: '[data-tour="business-header"]',
     title: "Live Station Operations",
     description:
       "Monitor incoming fuel payments tied to specific pumps and reconcile transactions before, during, or after dispensing.",
-    side: "top",
-    align: "center",
+    side: "bottom",
+    align: "start",
   },
   {
     target: '[data-tour="business-sidebar-nav"]',
@@ -99,7 +99,10 @@ async function BusinessShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur-xs sm:px-6">
+        <header
+          data-tour="business-header"
+          className="sticky top-0 z-20 flex items-center justify-between border-b bg-background/95 px-4 py-3 backdrop-blur-xs sm:px-6"
+        >
           <div className="flex items-center gap-2.5 md:hidden">
             <Image
               src="/assets/brand/logo.svg"
