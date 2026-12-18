@@ -42,8 +42,11 @@ const ONBOARDING_ROLES: Array<{
 ];
 
 export function OnboardingForm({ fullName }: { fullName: string }) {
+  const [step, setStep] = React.useState<1 | 2>(1);
   const [selectedRole, setSelectedRole] =
     React.useState<RoleChoice>("passenger");
+  const [stationName, setStationName] = React.useState("");
+  const [paymentPin, setPaymentPin] = React.useState("");
   const [state, formAction, isPending] = React.useActionState(
     completeOnboardingAction,
     null
@@ -58,16 +61,23 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
   return (
     <Card className="w-full border-border/80 shadow-sm">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-lg font-semibold">
-          Welcome, {fullName.split(" ")[0]}
-        </CardTitle>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg font-semibold">
+            Welcome, {fullName.split(" ")[0]}
+          </CardTitle>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Step {step} of 2
+          </span>
+        </div>
         <CardDescription>
-          Pick your primary FareFlow experience to finish setting up your
-          account.
+          {step === 1
+            ? "Pick your primary FareFlow experience to finish setting up your account."
+            : "Set a 6-digit Payment PIN to authorize fares, fuel, and withdrawals."}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form action={formAction} className="space-y-4">
+          <div className={step === 1 ? "space-y-4" : "hidden"}>
           <input type="hidden" name="role" value={selectedRole} />
 
           <div className="grid grid-cols-1 gap-2.5">
@@ -120,9 +130,11 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
                   id="onboard-station-name"
                   name="stationName"
                   type="text"
+                  value={stationName}
+                  onChange={(e) => setStationName(e.target.value)}
                   placeholder="e.g. FareFlow New Haven Station"
                   className="h-10 bg-background"
-                  required
+                  required={selectedRole === "station_manager"}
                 />
               </div>
               <div className="space-y-1.5">
@@ -148,30 +160,86 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
             </div>
           ) : null}
 
-          {state?.error ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            <Button
+              type="button"
+              size="lg"
+              className="h-11 w-full text-sm font-medium"
+              onClick={() => {
+                if (
+                  selectedRole === "station_manager" &&
+                  !stationName.trim()
+                ) {
+                  toast.error("Please enter your filling station name.");
+                  return;
+                }
+                setStep(2);
+              }}
             >
-              {state.error}
-            </div>
-          ) : null}
+              Next: Set 6-Digit Payment PIN
+            </Button>
+          </div>
 
-          <Button
-            type="submit"
-            size="lg"
-            className="h-11 w-full text-sm font-medium"
-            disabled={isPending}
-          >
-            {isPending ? (
-              <>
-                <Spinner className="size-4" />
-                <span>Setting up workspace…</span>
-              </>
-            ) : (
-              "Continue to FareFlow"
-            )}
-          </Button>
+          <div className={step === 2 ? "space-y-4" : "hidden"}>
+            <div className="space-y-1.5">
+              <Label htmlFor="onboard-payment-pin">6-Digit Payment PIN</Label>
+              <Input
+                id="onboard-payment-pin"
+                name="paymentPin"
+                type="password"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                value={paymentPin}
+                onChange={(e) =>
+                  setPaymentPin(e.target.value.replace(/\D/g, ""))
+                }
+                placeholder="••••••"
+                className="h-11 text-center text-base tracking-[0.4em]"
+                required
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Next, you&apos;ll have the option to add a biometric Passkey for
+                one-tap payments.
+              </p>
+            </div>
+
+            {state?.error ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              >
+                {state.error}
+              </div>
+            ) : null}
+
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="h-11 flex-1 text-sm font-medium"
+                onClick={() => setStep(1)}
+                disabled={isPending}
+              >
+                Back
+              </Button>
+              <Button
+                type="submit"
+                size="lg"
+                className="h-11 flex-2 text-sm font-medium"
+                disabled={isPending}
+              >
+                {isPending ? (
+                  <>
+                    <Spinner className="size-4" />
+                    <span>Saving…</span>
+                  </>
+                ) : (
+                  "Continue"
+                )}
+              </Button>
+            </div>
+          </div>
         </form>
       </CardContent>
     </Card>

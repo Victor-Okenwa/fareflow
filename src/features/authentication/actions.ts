@@ -186,6 +186,14 @@ export async function completeOnboardingAction(
   }
   const paymentPinHash = hashPaymentPin(paymentPin);
 
+  const { db } = await import("@/lib/db");
+  const { users } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+  await db
+    .update(users)
+    .set({ paymentPinHash, updatedAt: new Date() })
+    .where(eq(users.id, ctx.user.id));
+
   const role = roleRaw as "passenger" | "driver" | "station_manager";
 
   if (alsoPassenger && role !== "passenger") {
@@ -200,9 +208,12 @@ export async function completeOnboardingAction(
     role,
     stationName,
     stationCity,
+    stationAddress,
   });
 
-  redirect(getHomePathForRole(role));
+  redirect(
+    `/onboarding/passkey?next=${encodeURIComponent(getHomePathForRole(role))}`
+  );
 }
 
 export async function switchActiveRoleAction(formData: FormData): Promise<void> {
@@ -364,34 +375,53 @@ export async function deleteAccountAction() {
   }
 
   const { db } = await import("@/lib/db");
-  const { sessions, userPasskeys, userRoles, users } = await import(
-    "@/lib/db/schema"
-  );
-  const { eq } = await import("drizzle-orm");
+  const {
+    driverProfiles,
+    fuelTransactions,
+    refunds,
+    sessions,
+    stations,
+    transactions,
+    userPasskeys,
+    userRoles,
+    users,
+    vehicles,
+  } = await import("@/lib/db/schema");
+  const { eq, or } = await import("drizzle-orm");
   const { cookies } = await import("next/headers");
+  const userId = ctx.user.id;
 
-  await db.delete(sessions).where(eq(sessions.userId, ctx.user.id));
-  await db.delete(userPasskeys).where(eq(userPasskeys.userId, ctx.user.id));
-  await db.delete(userRoles).where(eq(userRoles.userId, ctx.user.id));
-
-  try {
-    await db.delete(users).where(eq(users.id, ctx.user.id));
-  } catch {
-    // Preserve financial ledger integrity if historical transactions reference this user
-    await db
-      .update(users)
-      .set({
-        supabaseId: null,
-        email: null,
-        phone: null,
-        passwordHash: null,
-        paymentPinHash: null,
-        fullName: "Deleted Account",
-        activeRole: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, ctx.user.id));
-  }
+  await db
+    .delete(refunds)
+    .where(
+      or(
+        eq(refunds.initiatedByUserId, userId),
+        eq(refunds.approvedByUserId, userId)
+      )
+    );
+  await db
+    .delete(fuelTransactions)
+    .where(
+      or(
+        eq(fuelTransactions.driverUserId, userId),
+        eq(fuelTransactions.attendantUserId, userId)
+      )
+    );
+  await db
+    .delete(transactions)
+    .where(
+      or(
+        eq(transactions.payerUserId, userId),
+        eq(transactions.recipientUserId, userId)
+      )
+    );
+  await db.delete(vehicles).where(eq(vehicles.driverUserId, userId));
+  await db.delete(stations).where(eq(stations.ownerUserId, userId));
+  await db.delete(driverProfiles).where(eq(driverProfiles.userId, userId));
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+  await db.delete(userPasskeys).where(eq(userPasskeys.userId, userId));
+  await db.delete(userRoles).where(eq(userRoles.userId, userId));
+  await db.delete(users).where(eq(users.id, userId));
 
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();

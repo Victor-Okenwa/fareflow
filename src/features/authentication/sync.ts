@@ -200,6 +200,28 @@ export async function syncSupabaseUserToDb(
   }
 
   if (!dbUser) {
+    const matchedById = await db.query.users.findFirst({
+      where: eq(users.id, supabaseUser.id),
+    });
+
+    if (matchedById) {
+      const [updated] = await db
+        .update(users)
+        .set({
+          supabaseId: supabaseUser.id,
+          fullName,
+          email: normalizedEmail,
+          avatarUrl: avatarUrl ?? matchedById.avatarUrl,
+          paymentPinHash: metaPaymentPinHash ?? matchedById.paymentPinHash,
+          updatedAt: now,
+        })
+        .where(eq(users.id, matchedById.id))
+        .returning();
+      dbUser = updated;
+    }
+  }
+
+  if (!dbUser) {
     let safePhone = metaPhone;
     if (safePhone) {
       const phoneTaken = await db.query.users.findFirst({
