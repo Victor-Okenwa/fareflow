@@ -60,12 +60,12 @@ async function HomeAuthActions() {
           className="size-4"
         />
       </Link>
-      <Link
-        href="/register"
+      <a
+        href="#how-to-use"
         className="inline-flex h-12 items-center justify-center rounded-xl border border-white/20 bg-white/10 px-7 text-sm font-semibold text-white backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/20"
       >
-        Create Account
-      </Link>
+        How to use Fare Flow
+      </a>
     </div>
   );
 }
@@ -209,6 +209,110 @@ export default function Home() {
                 </p>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* How to Use FareFlow (Judge Guide) */}
+        <section
+          id="how-to-use"
+          className="scroll-mt-8 rounded-2xl border border-primary/20 bg-white p-6 shadow-xs sm:p-8"
+        >
+          <div className="text-center">
+            <h2 className="text-xl font-bold tracking-tight text-secondary">
+              How to Use FareFlow
+            </h2>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Quick guide for judges and first-time users to sign in, switch
+              roles, and test every flow.
+            </p>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-xl border bg-slate-50/70 p-4">
+              <p className="text-sm font-semibold text-secondary">
+                1. Sign In with Demo Accounts (Fastest)
+              </p>
+              <p className="mt-1 text-xs/relaxed text-muted-foreground">
+                Click <span className="font-medium text-foreground">Sign In</span>{" "}
+                above and pick any pre-seeded demo account on the login page—no
+                setup needed:
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                <li>
+                  <span className="font-medium text-foreground">Passenger:</span>{" "}
+                  Tunde — discover vehicles &amp; pay fares
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">Driver + Passenger:</span>{" "}
+                  Emeka (Keke <code className="font-mono">KK-482KK</code>) — receive
+                  fare alerts &amp; pay for fuel
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">Station Staff:</span>{" "}
+                  Amina (Manager) / Chidi (Cashier) — manage pumps &amp; refunds
+                </li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl border bg-slate-50/70 p-4">
+              <p className="text-sm font-semibold text-secondary">
+                2. Or Create Your Own Account
+              </p>
+              <p className="mt-1 text-xs/relaxed text-muted-foreground">
+                Prefer a fresh account? Go to{" "}
+                <Link
+                  href="/register"
+                  className="font-medium text-primary underline underline-offset-2"
+                >
+                  Create Account
+                </Link>{" "}
+                to sign up, then select your role(s) during onboarding. You can
+                hold multiple roles and switch anytime from your account menu.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href="/login"
+                  className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary/90"
+                >
+                  Go to Sign In
+                </Link>
+                <Link
+                  href="/register"
+                  className="inline-flex h-8 items-center rounded-lg border bg-white px-3 text-xs font-semibold text-foreground hover:bg-slate-100"
+                >
+                  Create Account
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border bg-slate-50/70 p-4">
+            <p className="text-sm font-semibold text-secondary">
+              3. Try the Core Flows
+            </p>
+            <div className="mt-2 grid grid-cols-1 gap-3 text-xs text-muted-foreground sm:grid-cols-3">
+              <div>
+                <span className="font-semibold text-foreground">
+                  Passenger → Driver:
+                </span>{" "}
+                Select nearby Keke <code className="font-mono">KK-482KK</code>,
+                confirm the fare, and pay.
+              </div>
+              <div>
+                <span className="font-semibold text-foreground">
+                  Driver → Station:
+                </span>{" "}
+                Use pump code <code className="font-mono">FF-NHV-P1</code> to
+                pay before, during, or after fueling.
+              </div>
+              <div>
+                <span className="font-semibold text-foreground">
+                  Station Refunds:
+                </span>{" "}
+                Open Refunds as station staff to issue verified partial or full
+                returns.
+              </div>
+            </div>
           </div>
         </section>
 
