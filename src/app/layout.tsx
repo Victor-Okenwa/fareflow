@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       suppressHydrationWarning
       className={cn(
-        "h-full antialiased font-sans",
+        "h-full scroll-smooth antialiased font-sans",
         inter.variable,
         geistMono.variable
       )}

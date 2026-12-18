@@ -4,10 +4,44 @@ import Link from "next/link";
 import { HeaderWalletMenu } from "@/components/layout/header-wallet-menu";
 import { MobileBottomNav } from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
+import { RoleTour, type RoleTourStep } from "@/components/role-tour";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRoleContext } from "@/features/authentication/session";
 import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import { formatCurrencyDisplay } from "@/lib/currencies";
+
+const DRIVER_TOUR_STEPS: RoleTourStep[] = [
+  {
+    target: '[data-tour="driver-main"]',
+    title: "Live Fare Confirmations",
+    description:
+      "See incoming passenger payments in real time with audible chimes and your vehicle beacon status—no fake transfer screenshots.",
+    side: "bottom",
+  },
+  {
+    target: '[data-tour="driver-wallet"]',
+    title: "Driver Earnings Wallet",
+    description:
+      "Track your settled NGN fares and withdraw earnings from your driver wallet.",
+    side: "bottom",
+    align: "end",
+  },
+  {
+    target: '[data-tour="driver-nav"]',
+    title: "Fueling & Earnings",
+    description:
+      "Pay for fuel at partner filling stations using pump QR codes (e.g. FF-NHV-P1) or review your earnings history.",
+    side: "top",
+  },
+  {
+    target: '[data-tour="driver-role-switcher"]',
+    title: "Switch Roles Anytime",
+    description:
+      "Switch to Passenger or another assigned role from this menu.",
+    side: "bottom",
+    align: "end",
+  },
+];
 
 async function DriverShell({ children }: { children: ReactNode }) {
   const [ctx, wallet] = await Promise.all([
@@ -53,31 +87,41 @@ async function DriverShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <HeaderWalletMenu
-            balanceFormatted={formatCurrencyDisplay(
-              walletSummary.availableShannons,
-              walletSummary.asset
-            )}
-            variant="dark"
-            withdrawHref="/driver/earnings"
-          />
-          <RoleSwitcherMenu
-            fullName={ctx.user.fullName}
-            email={ctx.user.email}
-            activeRole={ctx.activeRole}
-            roles={roles}
-            triggerClassName="h-8 gap-1.5 rounded-full border-white/20 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
-          />
+          <div data-tour="driver-wallet">
+            <HeaderWalletMenu
+              balanceFormatted={formatCurrencyDisplay(
+                walletSummary.availableShannons,
+                walletSummary.asset
+              )}
+              variant="dark"
+              withdrawHref="/driver/earnings"
+            />
+          </div>
+          <div data-tour="driver-role-switcher">
+            <RoleSwitcherMenu
+              fullName={ctx.user.fullName}
+              email={ctx.user.email}
+              activeRole={ctx.activeRole}
+              roles={roles}
+              triggerClassName="h-8 gap-1.5 rounded-full border-white/20 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 hover:text-white"
+            />
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 px-4 py-5 pb-24">{children}</main>
+      <main data-tour="driver-main" className="flex-1 px-4 py-5 pb-24">
+        {children}
+      </main>
 
-      <MobileBottomNav
-        group="driver"
-        ariaLabel="Driver navigation"
-        className="mx-auto w-full max-w-lg"
-      />
+      <div data-tour="driver-nav">
+        <MobileBottomNav
+          group="driver"
+          ariaLabel="Driver navigation"
+          className="mx-auto w-full max-w-lg"
+        />
+      </div>
+
+      <RoleTour role="driver" steps={DRIVER_TOUR_STEPS} />
     </div>
   );
 }

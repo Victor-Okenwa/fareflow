@@ -5,9 +5,35 @@ import {
   MobileBottomNav,
 } from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
+import { RoleTour, type RoleTourStep } from "@/components/role-tour";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLE_LABELS } from "@/features/authentication/role-routes";
 import { requireRoleContext } from "@/features/authentication/session";
+
+const BUSINESS_TOUR_STEPS: RoleTourStep[] = [
+  {
+    target: '[data-tour="business-main"]',
+    title: "Live Station Operations",
+    description:
+      "Monitor incoming fuel payments tied to specific pumps and reconcile transactions before, during, or after dispensing.",
+    side: "bottom",
+  },
+  {
+    target: '[data-tour="business-nav"]',
+    title: "Pumps & Refunds",
+    description:
+      "Navigate between Live Feed, Pump QR codes (e.g. FF-NHV-P1), and verified partial or full Refunds.",
+    side: "top",
+  },
+  {
+    target: '[data-tour="business-role-switcher"]',
+    title: "Role & Account Menu",
+    description:
+      "Switch roles or sign out to test another demo account.",
+    side: "bottom",
+    align: "end",
+  },
+];
 
 async function BusinessShell({ children }: { children: ReactNode }) {
   const ctx = await requireRoleContext(["station_cashier", "station_manager"]);
@@ -83,23 +109,31 @@ async function BusinessShell({ children }: { children: ReactNode }) {
             </p>
           </div>
 
-          <RoleSwitcherMenu
-            fullName={ctx.user.fullName}
-            email={ctx.user.email}
-            activeRole={ctx.activeRole}
-            roles={roles}
-          />
+          <div data-tour="business-role-switcher">
+            <RoleSwitcherMenu
+              fullName={ctx.user.fullName}
+              email={ctx.user.email}
+              activeRole={ctx.activeRole}
+              roles={roles}
+            />
+          </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 pb-24 sm:px-6 md:pb-8">
+        <main
+          data-tour="business-main"
+          className="flex-1 px-4 py-5 pb-24 sm:px-6 md:pb-8"
+        >
           {children}
         </main>
 
-        <MobileBottomNav
-          group="business"
-          ariaLabel="Mobile station navigation"
-          className="md:hidden"
-        />
+        <div data-tour="business-nav" className="md:hidden">
+          <MobileBottomNav
+            group="business"
+            ariaLabel="Mobile station navigation"
+          />
+        </div>
+
+        <RoleTour role={ctx.activeRole} steps={BUSINESS_TOUR_STEPS} />
       </div>
     </div>
   );
