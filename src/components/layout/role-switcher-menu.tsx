@@ -9,6 +9,7 @@ import {
   CheckmarkCircle02Icon,
   Logout01Icon,
 } from "@hugeicons/core-free-icons";
+import { StationCityCombobox } from "@/components/station-city-combobox";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -220,11 +221,24 @@ export function RoleSwitcherMenu({
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="add-station-city">City</Label>
-                          <Input
+                          <Label htmlFor="add-station-city">City / Area</Label>
+                          <StationCityCombobox
                             id="add-station-city"
                             name="stationCity"
-                            placeholder="e.g. Enugu"
+                            placeholder="Select city / area..."
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="add-station-address">
+                            Address{" "}
+                            <span className="text-muted-foreground">
+                              (optional)
+                            </span>
+                          </Label>
+                          <Input
+                            id="add-station-address"
+                            name="stationAddress"
+                            placeholder="e.g. 14 Chime Avenue"
                             className="h-9 bg-background"
                           />
                         </div>

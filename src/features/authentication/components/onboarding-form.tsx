@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { StationCityCombobox } from "@/components/station-city-combobox";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -126,11 +127,21 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="onboard-station-city">City / Area</Label>
-                <Input
+                <StationCityCombobox
                   id="onboard-station-city"
                   name="stationCity"
+                  placeholder="Select city / area..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="onboard-station-address">
+                  Address <span className="text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="onboard-station-address"
+                  name="stationAddress"
                   type="text"
-                  placeholder="e.g. Enugu"
+                  placeholder="e.g. 14 Chime Avenue, New Haven"
                   className="h-10 bg-background"
                 />
               </div>

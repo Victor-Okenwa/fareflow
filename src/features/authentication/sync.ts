@@ -32,6 +32,7 @@ export interface ProvisionRoleInput {
   role: "passenger" | "driver" | "station_manager";
   stationName?: string;
   stationCity?: string;
+  stationAddress?: string;
   licenseNumber?: string;
 }
 
@@ -101,12 +102,13 @@ export async function provisionRoleForUser(
       const stationName =
         input.stationName?.trim() || "FareFlow Partner Station";
       const stationCity = input.stationCity?.trim() || "Enugu";
+      const stationAddress = input.stationAddress?.trim() || stationCity;
 
       const [station] = await db
         .insert(stations)
         .values({
           name: stationName,
-          address: stationCity,
+          address: stationAddress,
           city: stationCity,
           ownerUserId: input.userId,
           isActive: true,

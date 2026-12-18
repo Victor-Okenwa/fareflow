@@ -78,6 +78,7 @@ export async function signUpWithEmailAction(
   const roleRaw = String(formData.get("role") ?? "passenger").trim();
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
+  const stationAddress = String(formData.get("stationAddress") ?? "").trim();
 
   if (!fullName) {
     return { error: "Please enter your full name." };
@@ -129,6 +130,7 @@ export async function signUpWithEmailAction(
       role,
       stationName,
       stationCity,
+      stationAddress,
     });
     redirect(getHomePathForRole(role));
   }
@@ -152,6 +154,7 @@ export async function completeOnboardingAction(
   const alsoPassenger = formData.get("alsoPassenger") === "on";
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
+  const stationAddress = String(formData.get("stationAddress") ?? "").trim();
 
   if (!ONBOARDABLE_ROLES.has(roleRaw)) {
     return { error: "Please select a valid role to continue." };
@@ -207,6 +210,7 @@ export async function addUserRoleAction(
   const roleRaw = String(formData.get("role") ?? "").trim();
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
+  const stationAddress = String(formData.get("stationAddress") ?? "").trim();
 
   if (!ONBOARDABLE_ROLES.has(roleRaw)) {
     return { error: "Please choose a valid role to add." };

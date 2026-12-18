@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { GoogleOAuthButton } from "@/components/shared/google-oauth-button";
+import { StationCityCombobox } from "@/components/station-city-combobox";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -166,11 +167,21 @@ export function RegisterForm() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="reg-station-city">City / Area</Label>
-                <Input
+                <StationCityCombobox
                   id="reg-station-city"
                   name="stationCity"
+                  placeholder="Select city / area..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="reg-station-address">
+                  Address <span className="text-muted-foreground">(optional)</span>
+                </Label>
+                <Input
+                  id="reg-station-address"
+                  name="stationAddress"
                   type="text"
-                  placeholder="e.g. Enugu"
+                  placeholder="e.g. 14 Chime Avenue, New Haven"
                   className="h-10 bg-background"
                 />
               </div>
