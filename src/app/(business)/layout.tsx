@@ -4,6 +4,7 @@ import {
   BusinessSidebarNav,
   MobileBottomNav,
 } from "@/components/layout/role-nav-links";
+import { RefreshButton } from "@/components/layout/refresh-button";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
 import { RoleTour, type RoleTourStep } from "@/components/role-tour";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -132,13 +133,16 @@ async function BusinessShell({ children }: { children: ReactNode }) {
             </p>
           </div>
 
-          <div data-tour="business-role-switcher">
-            <RoleSwitcherMenu
-              fullName={ctx.user.fullName}
-              email={ctx.user.email}
-              activeRole={ctx.activeRole}
-              roles={roles}
-            />
+          <div className="flex items-center gap-2">
+            <RefreshButton />
+            <div data-tour="business-role-switcher">
+              <RoleSwitcherMenu
+                fullName={ctx.user.fullName}
+                email={ctx.user.email}
+                activeRole={ctx.activeRole}
+                roles={roles}
+              />
+            </div>
           </div>
         </header>
 
