@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { PinOtpInput } from "@/components/pin-otp-input";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -158,17 +159,12 @@ export function PaymentAuthDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="payment-auth-pin">6-Digit Payment PIN</Label>
-              <Input
+              <PinOtpInput
                 id="payment-auth-pin"
-                type="password"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
                 value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-                placeholder="••••••"
-                className="h-10 text-center text-base tracking-[0.4em]"
+                onChange={setPin}
                 autoFocus={!hasPasskey}
+                required
               />
             </div>
 

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
+import { PinOtpInput } from "@/components/pin-otp-input";
 import { StationCityCombobox } from "@/components/station-city-combobox";
 import { Button } from "@/components/ui/button";
 import {
@@ -182,19 +183,11 @@ export function OnboardingForm({ fullName }: { fullName: string }) {
           <div className={step === 2 ? "space-y-4" : "hidden"}>
             <div className="space-y-1.5">
               <Label htmlFor="onboard-payment-pin">6-Digit Payment PIN</Label>
-              <Input
+              <PinOtpInput
                 id="onboard-payment-pin"
                 name="paymentPin"
-                type="password"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
                 value={paymentPin}
-                onChange={(e) =>
-                  setPaymentPin(e.target.value.replace(/\D/g, ""))
-                }
-                placeholder="••••••"
-                className="h-11 text-center text-base tracking-[0.4em]"
+                onChange={setPaymentPin}
                 required
               />
               <p className="text-[11px] text-muted-foreground">

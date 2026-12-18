@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { startRegistration } from "@simplewebauthn/browser";
 import { toast } from "sonner";
+import { PinOtpInput } from "@/components/pin-otp-input";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -181,17 +182,7 @@ export function AccountSecurityPanel({
           <form action={pinAction} className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="acc-payment-pin">6-Digit PIN</Label>
-              <Input
-                id="acc-payment-pin"
-                name="pin"
-                type="password"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                placeholder="••••••"
-                required
-                className="h-9 tracking-widest"
-              />
+              <PinOtpInput id="acc-payment-pin" name="pin" required />
             </div>
             {pinState?.error ? (
               <p className="text-xs text-destructive">{pinState.error}</p>

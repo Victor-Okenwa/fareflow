@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { GoogleOAuthButton } from "@/components/shared/google-oauth-button";
+import { PinOtpInput } from "@/components/pin-otp-input";
 import { StationCityCombobox } from "@/components/station-city-combobox";
 import { Button } from "@/components/ui/button";
 import {
@@ -204,17 +205,7 @@ export function RegisterForm() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reg-payment-pin">6-Digit Payment PIN</Label>
-            <Input
-              id="reg-payment-pin"
-              name="paymentPin"
-              type="password"
-              inputMode="numeric"
-              pattern="\d{6}"
-              maxLength={6}
-              placeholder="••••••"
-              className="h-10 tracking-widest"
-              required
-            />
+            <PinOtpInput id="reg-payment-pin" name="paymentPin" required />
             <p className="text-[11px] text-muted-foreground">
               Required to authorize payments. You can also add a biometric
               Passkey in Account settings after signing up.
