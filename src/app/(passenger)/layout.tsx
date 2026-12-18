@@ -16,7 +16,8 @@ const PASSENGER_TOUR_STEPS: RoleTourStep[] = [
     title: "Discover & Pay Rides",
     description:
       "Browse nearby vehicles, match the short code (e.g. KK-482KK) and plate number, and pay your NGN fare in seconds.",
-    side: "bottom",
+    side: "right",
+    align: "center",
   },
   {
     target: '[data-tour="passenger-wallet"]',
@@ -27,11 +28,12 @@ const PASSENGER_TOUR_STEPS: RoleTourStep[] = [
     align: "end",
   },
   {
-    target: '[data-tour="passenger-nav"]',
+    target: 'nav[aria-label="Passenger navigation"]',
     title: "Activity & Receipts",
     description:
       "Switch between Ride Discovery, your Payment Activity/Receipts, and Account settings.",
     side: "top",
+    align: "center",
   },
   {
     target: '[data-tour="passenger-role-switcher"]',

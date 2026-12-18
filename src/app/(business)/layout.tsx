@@ -16,7 +16,8 @@ const BUSINESS_TOUR_STEPS: RoleTourStep[] = [
     title: "Live Station Operations",
     description:
       "Monitor incoming fuel payments tied to specific pumps and reconcile transactions before, during, or after dispensing.",
-    side: "bottom",
+    side: "right",
+    align: "center",
   },
   {
     target: '[data-tour="business-nav"]',

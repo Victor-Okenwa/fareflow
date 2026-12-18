@@ -16,7 +16,8 @@ const DRIVER_TOUR_STEPS: RoleTourStep[] = [
     title: "Live Fare Confirmations",
     description:
       "See incoming passenger payments in real time with audible chimes and your vehicle beacon status—no fake transfer screenshots.",
-    side: "bottom",
+    side: "right",
+    align: "center",
   },
   {
     target: '[data-tour="driver-wallet"]',
@@ -27,11 +28,12 @@ const DRIVER_TOUR_STEPS: RoleTourStep[] = [
     align: "end",
   },
   {
-    target: '[data-tour="driver-nav"]',
+    target: 'nav[aria-label="Driver navigation"]',
     title: "Fueling & Earnings",
     description:
       "Pay for fuel at partner filling stations using pump QR codes (e.g. FF-NHV-P1) or review your earnings history.",
     side: "top",
+    align: "center",
   },
   {
     target: '[data-tour="driver-role-switcher"]',
