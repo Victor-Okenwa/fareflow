@@ -97,13 +97,13 @@ export async function signUpWithEmailAction(
   if (roleRaw === "station_manager" && !stationName) {
     return { error: "Please enter your filling station name." };
   }
+
+  const role = roleRaw as "passenger" | "driver" | "station_manager";
   const { hashPaymentPin, isValidPaymentPin } = await import("./security");
   if (!isValidPaymentPin(paymentPin)) {
     return { error: "Please enter a 6-digit Payment PIN." };
   }
   const paymentPinHash = hashPaymentPin(paymentPin);
-
-  const role = roleRaw as "passenger" | "driver" | "station_manager";
   const origin = await getOrigin();
   const supabase = await createSupabaseServerClient();
 
@@ -253,11 +253,6 @@ export async function addUserRoleAction(
   if (roleRaw === "station_manager" && !stationName) {
     return { error: "Please enter your filling station name." };
   }
-  const { hashPaymentPin, isValidPaymentPin } = await import("./security");
-  if (!isValidPaymentPin(paymentPin)) {
-    return { error: "Please enter a 6-digit Payment PIN." };
-  }
-  const paymentPinHash = hashPaymentPin(paymentPin);
 
   const role = roleRaw as "passenger" | "driver" | "station_manager";
   await provisionRoleForUser({
