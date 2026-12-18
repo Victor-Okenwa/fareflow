@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { Suspense } from "react";
+import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { Providers } from "@/components/providers";
+import { isFiberDemoMode } from "@/lib/fiber";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -20,6 +23,13 @@ export const metadata: Metadata = {
     "Fast, verifiable mobility payments and merchant management powered by Fiber Network.",
 };
 
+async function DemoBadgeGate() {
+  if (!isFiberDemoMode()) {
+    return null;
+  }
+  return <DemoModeBadge />;
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -33,6 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <Providers>{children}</Providers>
+        <Suspense fallback={null}>
+          <DemoBadgeGate />
+        </Suspense>
       </body>
     </html>
   );

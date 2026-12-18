@@ -12,6 +12,7 @@ import {
   getPayerFiberClient,
   hexToBigInt,
   inferCurrencyFromChainHash,
+  isFiberDemoMode,
   normalizeHash256,
   type CkbScript,
   type FiberNodeInfo,
@@ -113,21 +114,30 @@ export async function createPaymentInvoice(
     return { transaction: existing, created: false };
   }
 
-  const nodeInfo = await payeeClient.nodeInfo();
-  const currency = inferCurrencyFromChainHash(nodeInfo.chain_hash);
-  const udtTypeScript = resolveAssetUdtScript(asset, nodeInfo);
+  let paymentHash: string;
+  let invoiceAddress: string;
 
-  const invoiceResult = await payeeClient.newInvoice({
-    amount: decimalToHexQuantity(input.amount.trim()),
-    currency,
-    description: input.description ?? `FareFlow ${input.purpose}`,
-    expiry: decimalToHexQuantity(BigInt(input.expirySeconds ?? 900)),
-    ...(udtTypeScript ? { udt_type_script: udtTypeScript } : {}),
-  });
+  if (isFiberDemoMode() && !deps?.payeeClient) {
+    paymentHash = `0x${crypto.randomUUID().replace(/-/g, "").padEnd(64, "0")}`;
+    invoiceAddress = `fibt_demo_${crypto.randomUUID()}`;
+  } else {
+    const nodeInfo = await payeeClient.nodeInfo();
+    const currency = inferCurrencyFromChainHash(nodeInfo.chain_hash);
+    const udtTypeScript = resolveAssetUdtScript(asset, nodeInfo);
 
-  const paymentHash = normalizeHash256(
-    invoiceResult.invoice.data.payment_hash
-  );
+    const invoiceResult = await payeeClient.newInvoice({
+      amount: decimalToHexQuantity(input.amount.trim()),
+      currency,
+      description: input.description ?? `FareFlow ${input.purpose}`,
+      expiry: decimalToHexQuantity(BigInt(input.expirySeconds ?? 900)),
+      ...(udtTypeScript ? { udt_type_script: udtTypeScript } : {}),
+    });
+
+    paymentHash = normalizeHash256(
+      invoiceResult.invoice.data.payment_hash
+    );
+    invoiceAddress = invoiceResult.invoice_address;
+  }
   const now = new Date();
 
   try {
@@ -146,7 +156,7 @@ export async function createPaymentInvoice(
         asset,
         status: "pending",
         fiberPaymentHash: paymentHash,
-        fiberInvoice: invoiceResult.invoice_address,
+        fiberInvoice: invoiceAddress,
         fiberPreimage: null,
         failureReason: null,
         verifiedAt: null,
@@ -194,6 +204,24 @@ export async function verifyTransactionWithFiber(
 
   if (!tx.fiberPaymentHash) {
     return tx;
+  }
+
+  if (isFiberDemoMode() && !deps?.payeeClient && !deps?.payerClient) {
+    const now = new Date();
+    const [updated] = await db
+      .update(transactions)
+      .set({
+        status: "succeeded",
+        fiberPreimage:
+          tx.fiberPreimage ??
+          `0x${crypto.randomUUID().replace(/-/g, "").padEnd(64, "d")}`,
+        failureReason: null,
+        verifiedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, tx.id))
+      .returning();
+    return updated;
   }
 
   let payment: FiberPaymentResult | null = null;
@@ -327,6 +355,22 @@ export async function executeManagedPayment(
   }
 
   const now = new Date();
+
+  if (isFiberDemoMode() && !deps?.payeeClient && !deps?.payerClient) {
+    const [updated] = await db
+      .update(transactions)
+      .set({
+        status: "succeeded",
+        fiberPreimage: `0x${crypto.randomUUID().replace(/-/g, "").padEnd(64, "d")}`,
+        failureReason: null,
+        verifiedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(transactions.id, createdOrExisting.id))
+      .returning();
+    return { transaction: updated, wasDuplicate: false };
+  }
+
   const [processingTx] = await db
     .update(transactions)
     .set({
