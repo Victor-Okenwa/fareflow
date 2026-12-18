@@ -114,6 +114,7 @@ export function PassengerFareDiscovery({
             </button>
             <button
               type="button"
+              data-tour="passenger-scan-map"
               onClick={() => setViewMode("map")}
               className={cn(
                 "rounded px-2 py-0.5 font-medium transition-colors",

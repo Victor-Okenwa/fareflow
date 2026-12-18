@@ -20,6 +20,14 @@ const PASSENGER_TOUR_STEPS: RoleTourStep[] = [
     align: "center",
   },
   {
+    target: '[data-tour="passenger-scan-map"]',
+    title: "Map, List & Scan",
+    description:
+      "Switch between Map and List views anytime, and tap Scan to find nearby vehicles broadcasting beacons.",
+    side: "bottom",
+    align: "end",
+  },
+  {
     target: '[data-tour="passenger-wallet"]',
     title: "Your Wallet Balance",
     description:
