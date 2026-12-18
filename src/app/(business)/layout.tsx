@@ -16,15 +16,32 @@ const BUSINESS_TOUR_STEPS: RoleTourStep[] = [
     title: "Live Station Operations",
     description:
       "Monitor incoming fuel payments tied to specific pumps and reconcile transactions before, during, or after dispensing.",
-    side: "right",
+    side: "top",
     align: "center",
   },
   {
-    target: '[data-tour="business-nav"]',
+    target: '[data-tour="business-sidebar-nav"]',
     title: "Pumps & Refunds",
     description:
       "Navigate between Live Feed, Pump QR codes (e.g. FF-NHV-P1), and verified partial or full Refunds.",
+    side: "right",
+    align: "start",
+  },
+  {
+    target: '[data-tour="business-fuel-sales"]',
+    title: "Verified Fuel Sales",
+    description:
+      "Track total verified fuel sales and the net amount remaining on your balance after any issued refunds.",
+    side: "bottom",
+    align: "start",
+  },
+  {
+    target: '[data-tour="business-add-cashier"]',
+    title: "Add Station Cashiers",
+    description:
+      "Assign cashiers by email so they can view live pump payments and issue verified refunds.",
     side: "top",
+    align: "start",
   },
   {
     target: '[data-tour="business-role-switcher"]',
@@ -67,7 +84,9 @@ async function BusinessShell({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <BusinessSidebarNav />
+        <div data-tour="business-sidebar-nav">
+          <BusinessSidebarNav />
+        </div>
 
         <div className="border-t border-white/10 p-4">
           <p className="text-[11px] font-medium text-slate-300">

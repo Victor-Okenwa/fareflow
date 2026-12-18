@@ -42,7 +42,7 @@ export function StationStaffPanel({ staff }: { staff: StaffItem[] }) {
   }, [state]);
 
   return (
-    <Card>
+    <Card data-tour="business-add-cashier">
       <CardHeader>
         <CardTitle>Station Staff &amp; Permissions</CardTitle>
         <CardDescription>

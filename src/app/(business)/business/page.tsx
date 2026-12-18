@@ -30,7 +30,7 @@ async function BusinessOverviewContent() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Card>
+        <Card data-tour="business-fuel-sales">
           <CardHeader className="pb-1">
             <CardDescription>Verified Fuel Sales</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
@@ -42,7 +42,7 @@ async function BusinessOverviewContent() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-tour="business-fuel-sales">
           <CardHeader className="pb-1">
             <CardDescription>Registered Pumps</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
@@ -54,7 +54,7 @@ async function BusinessOverviewContent() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card data-tour="business-fuel-sales">
           <CardHeader className="pb-1">
             <CardDescription>Station Refunds</CardDescription>
             <CardTitle className="text-2xl font-bold text-foreground">
