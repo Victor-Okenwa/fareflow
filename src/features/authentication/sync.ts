@@ -169,6 +169,11 @@ export async function syncSupabaseUserToDb(
     supabaseUser.user_metadata.phone.trim()
       ? supabaseUser.user_metadata.phone.trim()
       : null;
+  const metaPaymentPinHash =
+    typeof supabaseUser.user_metadata?.payment_pin_hash === "string" &&
+    supabaseUser.user_metadata.payment_pin_hash.includes(":")
+      ? supabaseUser.user_metadata.payment_pin_hash
+      : null;
   const now = new Date();
 
   let dbUser = await db.query.users.findFirst({
@@ -212,6 +217,7 @@ export async function syncSupabaseUserToDb(
         phone: safePhone,
         email: normalizedEmail,
         passwordHash: null,
+        paymentPinHash: metaPaymentPinHash,
         avatarUrl,
         activeRole: null,
         createdAt: now,

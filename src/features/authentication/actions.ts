@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { USER_ROLES, type UserRoleType } from "@/lib/db/schema/users";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -79,6 +80,7 @@ export async function signUpWithEmailAction(
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
   const stationAddress = String(formData.get("stationAddress") ?? "").trim();
+  const paymentPin = String(formData.get("paymentPin") ?? "").trim();
 
   if (!fullName) {
     return { error: "Please enter your full name." };
@@ -95,6 +97,11 @@ export async function signUpWithEmailAction(
   if (roleRaw === "station_manager" && !stationName) {
     return { error: "Please enter your filling station name." };
   }
+  const { hashPaymentPin, isValidPaymentPin } = await import("./security");
+  if (!isValidPaymentPin(paymentPin)) {
+    return { error: "Please enter a 6-digit Payment PIN." };
+  }
+  const paymentPinHash = hashPaymentPin(paymentPin);
 
   const role = roleRaw as "passenger" | "driver" | "station_manager";
   const origin = await getOrigin();
@@ -111,6 +118,7 @@ export async function signUpWithEmailAction(
         initial_role: role,
         station_name: stationName || undefined,
         station_city: stationCity || undefined,
+        payment_pin_hash: paymentPinHash,
       },
     },
   });
@@ -125,6 +133,13 @@ export async function signUpWithEmailAction(
 
   if (data.session) {
     const ctx = await syncSupabaseUserToDb(data.user);
+    const { db } = await import("@/lib/db");
+    const { users } = await import("@/lib/db/schema");
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(users)
+      .set({ paymentPinHash, updatedAt: new Date() })
+      .where(eq(users.id, ctx.user.id));
     await provisionRoleForUser({
       userId: ctx.user.id,
       role,
@@ -132,7 +147,9 @@ export async function signUpWithEmailAction(
       stationCity,
       stationAddress,
     });
-    redirect(getHomePathForRole(role));
+    redirect(
+      `/onboarding/passkey?next=${encodeURIComponent(getHomePathForRole(role))}`
+    );
   }
 
   return {
@@ -155,6 +172,7 @@ export async function completeOnboardingAction(
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
   const stationAddress = String(formData.get("stationAddress") ?? "").trim();
+  const paymentPin = String(formData.get("paymentPin") ?? "").trim();
 
   if (!ONBOARDABLE_ROLES.has(roleRaw)) {
     return { error: "Please select a valid role to continue." };
@@ -162,6 +180,11 @@ export async function completeOnboardingAction(
   if (roleRaw === "station_manager" && !stationName) {
     return { error: "Please enter your filling station name." };
   }
+  const { hashPaymentPin, isValidPaymentPin } = await import("./security");
+  if (!isValidPaymentPin(paymentPin)) {
+    return { error: "Please enter a 6-digit Payment PIN." };
+  }
+  const paymentPinHash = hashPaymentPin(paymentPin);
 
   const role = roleRaw as "passenger" | "driver" | "station_manager";
 
@@ -211,6 +234,7 @@ export async function addUserRoleAction(
   const stationName = String(formData.get("stationName") ?? "").trim();
   const stationCity = String(formData.get("stationCity") ?? "").trim();
   const stationAddress = String(formData.get("stationAddress") ?? "").trim();
+  const paymentPin = String(formData.get("paymentPin") ?? "").trim();
 
   if (!ONBOARDABLE_ROLES.has(roleRaw)) {
     return { error: "Please choose a valid role to add." };
@@ -218,6 +242,11 @@ export async function addUserRoleAction(
   if (roleRaw === "station_manager" && !stationName) {
     return { error: "Please enter your filling station name." };
   }
+  const { hashPaymentPin, isValidPaymentPin } = await import("./security");
+  if (!isValidPaymentPin(paymentPin)) {
+    return { error: "Please enter a 6-digit Payment PIN." };
+  }
+  const paymentPinHash = hashPaymentPin(paymentPin);
 
   const role = roleRaw as "passenger" | "driver" | "station_manager";
   await provisionRoleForUser({
@@ -234,4 +263,143 @@ export async function signOutAction(): Promise<void> {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+export async function updateProfileNameAction(
+  _prevState: AuthActionState | undefined,
+  formData: FormData
+): Promise<AuthActionState> {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) return { error: "You must be signed in." };
+
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  if (fullName.length < 2) {
+    return { error: "Full name must be at least 2 characters." };
+  }
+
+  const { db } = await import("@/lib/db");
+  const { users } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+
+  await db
+    .update(users)
+    .set({ fullName, updatedAt: new Date() })
+    .where(eq(users.id, ctx.user.id));
+
+  revalidatePath("/passenger/account");
+  return { successMessage: "Name updated." };
+}
+
+export async function updatePasswordAction(
+  _prevState: AuthActionState | undefined,
+  formData: FormData
+): Promise<AuthActionState> {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) return { error: "You must be signed in." };
+
+  const password = String(formData.get("password") ?? "");
+  if (password.length < 6) {
+    return { error: "Password must be at least 6 characters." };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { successMessage: "Password updated." };
+}
+
+export async function setPaymentPinAction(
+  _prevState: AuthActionState | undefined,
+  formData: FormData
+): Promise<AuthActionState> {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) return { error: "You must be signed in." };
+
+  const pin = String(formData.get("pin") ?? "").trim();
+  const { hashPaymentPin, isValidPaymentPin } = await import("./security");
+  if (!isValidPaymentPin(pin)) {
+    return { error: "Payment PIN must be exactly 6 digits." };
+  }
+
+  const { db } = await import("@/lib/db");
+  const { users } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+
+  await db
+    .update(users)
+    .set({ paymentPinHash: hashPaymentPin(pin), updatedAt: new Date() })
+    .where(eq(users.id, ctx.user.id));
+
+  revalidatePath("/passenger/account");
+  return { successMessage: "6-digit Payment PIN saved." };
+}
+
+export async function deletePasskeyAction(passkeyId: string) {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) return;
+
+  const { db } = await import("@/lib/db");
+  const { userPasskeys } = await import("@/lib/db/schema");
+  const { and, eq } = await import("drizzle-orm");
+
+  await db
+    .delete(userPasskeys)
+    .where(
+      and(
+        eq(userPasskeys.id, passkeyId),
+        eq(userPasskeys.userId, ctx.user.id)
+      )
+    );
+
+  revalidatePath("/passenger/account");
+}
+
+export async function deleteAccountAction() {
+  const ctx = await getCurrentAuthContext();
+  if (!ctx) {
+    redirect("/login");
+  }
+
+  const { db } = await import("@/lib/db");
+  const { sessions, userPasskeys, userRoles, users } = await import(
+    "@/lib/db/schema"
+  );
+  const { eq } = await import("drizzle-orm");
+  const { cookies } = await import("next/headers");
+
+  await db.delete(sessions).where(eq(sessions.userId, ctx.user.id));
+  await db.delete(userPasskeys).where(eq(userPasskeys.userId, ctx.user.id));
+  await db.delete(userRoles).where(eq(userRoles.userId, ctx.user.id));
+
+  try {
+    await db.delete(users).where(eq(users.id, ctx.user.id));
+  } catch {
+    // Preserve financial ledger integrity if historical transactions reference this user
+    await db
+      .update(users)
+      .set({
+        supabaseId: null,
+        email: null,
+        phone: null,
+        passwordHash: null,
+        paymentPinHash: null,
+        fullName: "Deleted Account",
+        activeRole: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, ctx.user.id));
+  }
+
+  const supabase = await createSupabaseServerClient();
+  await supabase.auth.signOut();
+
+  const cookieStore = await cookies();
+  cookieStore.delete("ff_session_id");
+  cookieStore.delete("ff_active_role");
+  cookieStore.delete("ff_payment_passkey_ok");
+
+  redirect("/");
 }

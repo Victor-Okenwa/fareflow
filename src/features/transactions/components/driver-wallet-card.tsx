@@ -11,6 +11,7 @@ import {
   RefreshIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
+import { PaymentAuthDialog } from "@/components/payment-auth-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -81,8 +82,14 @@ export function DriverWalletCard({
     }
   }, [amountInput, balance.asset, balance.availableFormatted, balance.availableShannons]);
 
+  const [withdrawAuthOpen, setWithdrawAuthOpen] = React.useState(false);
+
   async function handleExternalWithdraw(e: React.FormEvent) {
     e.preventDefault();
+    setWithdrawAuthOpen(true);
+  }
+
+  async function executeAuthorizedWithdraw(pin?: string) {
     setIsSubmitting(true);
     setErrorText(null);
 
@@ -93,6 +100,7 @@ export function DriverWalletCard({
         body: JSON.stringify({
           invoice: invoice.trim(),
           idempotencyKey: crypto.randomUUID(),
+          pin,
         }),
       });
       const data = (await res.json()) as {
@@ -312,6 +320,14 @@ export function DriverWalletCard({
           )}
         </DialogContent>
       </Dialog>
+
+      <PaymentAuthDialog
+        open={withdrawAuthOpen}
+        onOpenChange={setWithdrawAuthOpen}
+        title="Authorize Withdrawal"
+        description="Verify with your Passkey or 6-digit PIN to withdraw earnings."
+        onAuthorized={executeAuthorizedWithdraw}
+      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { verifyPaymentAuthorization } from "@/features/authentication/security";
 import { getApiRoleContext } from "@/features/authentication/session";
 import {
   createPaymentInvoice,
@@ -17,6 +18,7 @@ interface FarePaymentBody {
   amountDisplay?: string;
   idempotencyKey?: string;
   mode?: "managed" | "invoice";
+  pin?: string;
 }
 
 export async function POST(request: Request) {
@@ -45,6 +47,14 @@ export async function POST(request: Request) {
       { error: "Vehicle selection and payment reference are required." },
       { status: 400 }
     );
+  }
+
+  const authz = await verifyPaymentAuthorization({
+    userId: auth.ctx.user.id,
+    pin: body.pin,
+  });
+  if (!authz.ok) {
+    return Response.json({ error: authz.error }, { status: authz.status });
   }
 
   try {

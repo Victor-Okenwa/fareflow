@@ -7,11 +7,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AccountSecurityPanel } from "@/features/authentication/components/account-security-panel";
 import { ROLE_LABELS } from "@/features/authentication/role-routes";
+import { getUserPaymentSecurityStatus } from "@/features/authentication/security";
 import { requireRoleContext } from "@/features/authentication/session";
 
 async function PassengerAccountContent() {
   const ctx = await requireRoleContext(["passenger"]);
+  const security = await getUserPaymentSecurityStatus(ctx.user.id);
 
   return (
     <div className="space-y-4">
@@ -44,6 +47,12 @@ async function PassengerAccountContent() {
           </div>
         </CardContent>
       </Card>
+
+      <AccountSecurityPanel
+        fullName={ctx.user.fullName}
+        hasPin={security.hasPin}
+        passkeys={security.passkeys}
+      />
     </div>
   );
 }

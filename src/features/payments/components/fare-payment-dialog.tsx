@@ -10,6 +10,7 @@ import {
   Copy01Icon,
   QrCodeIcon,
 } from "@hugeicons/core-free-icons";
+import { PaymentAuthDialog } from "@/components/payment-auth-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -145,8 +146,20 @@ export function FarePaymentDialog({
     return () => window.clearInterval(timer);
   }, [open, txResult, verifyStatus]);
 
-  async function submitFare(mode: "managed" | "invoice") {
+  const [pendingAuthMode, setPendingAuthMode] = React.useState<
+    "managed" | "invoice" | null
+  >(null);
+
+  async function submitFare(
+    mode: "managed" | "invoice",
+    pin?: string,
+    skipAuthPrompt = false
+  ) {
     if (!vehicle) return;
+    if (!skipAuthPrompt) {
+      setPendingAuthMode(mode);
+      return;
+    }
 
     // If switching from a failed managed attempt to an invoice request, use a fresh key
     const requestKey =
@@ -171,6 +184,7 @@ export function FarePaymentDialog({
           amountDisplay,
           idempotencyKey: requestKey,
           mode,
+          pin,
         }),
       });
 
@@ -413,6 +427,20 @@ export function FarePaymentDialog({
           ) : null}
         </DialogFooter>
       </DialogContent>
+
+      <PaymentAuthDialog
+        open={pendingAuthMode !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingAuthMode(null);
+        }}
+        title="Authorize Fare Payment"
+        description={`Verify with your Passkey or 6-digit PIN to pay ₦${amountDisplay || "0"}.`}
+        onAuthorized={async (pin) => {
+          const modeToRun = pendingAuthMode ?? "managed";
+          setPendingAuthMode(null);
+          await submitFare(modeToRun, pin, true);
+        }}
+      />
     </Dialog>
   );
 }

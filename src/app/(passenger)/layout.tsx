@@ -6,6 +6,7 @@ import { MobileBottomNav } from "@/components/layout/role-nav-links";
 import { RoleSwitcherMenu } from "@/components/layout/role-switcher-menu";
 import { RoleTour, type RoleTourStep } from "@/components/role-tour";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getUserPaymentSecurityStatus } from "@/features/authentication/security";
 import { requireRoleContext } from "@/features/authentication/session";
 import { getUserWalletBalanceSummary } from "@/features/transactions/queries";
 import { formatCurrencyDisplay } from "@/lib/currencies";
@@ -55,7 +56,11 @@ const PASSENGER_TOUR_STEPS: RoleTourStep[] = [
 
 async function PassengerShell({ children }: { children: ReactNode }) {
   const ctx = await requireRoleContext(["passenger"]);
-  const wallet = await getUserWalletBalanceSummary({ userId: ctx.user.id });
+  const [wallet, security] = await Promise.all([
+    getUserWalletBalanceSummary({ userId: ctx.user.id }),
+    getUserPaymentSecurityStatus(ctx.user.id),
+  ]);
+  const hasPasskey = security.passkeys.length > 0;
 
   const roles = ctx.roles.map((r) => ({
     id: r.id,
@@ -99,6 +104,22 @@ async function PassengerShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+
+      {!hasPasskey ? (
+        <div className="border-b border-amber-500/30 bg-amber-50 px-4 py-2 text-xs text-amber-950">
+          <div className="flex items-center justify-between gap-2">
+            <span>
+              Set up a Passkey on your account for easier, one-tap payments.
+            </span>
+            <Link
+              href="/passenger/account"
+              className="shrink-0 font-semibold text-primary underline underline-offset-2"
+            >
+              Set up
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       <main data-tour="passenger-main" className="flex-1 px-4 py-5 pb-24">
         {children}

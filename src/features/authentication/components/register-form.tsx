@@ -202,6 +202,25 @@ export function RegisterForm() {
             />
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-payment-pin">6-Digit Payment PIN</Label>
+            <Input
+              id="reg-payment-pin"
+              name="paymentPin"
+              type="password"
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
+              placeholder="••••••"
+              className="h-10 tracking-widest"
+              required
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Required to authorize payments. You can also add a biometric
+              Passkey in Account settings after signing up.
+            </p>
+          </div>
+
           {state?.error ? (
             <div
               role="alert"

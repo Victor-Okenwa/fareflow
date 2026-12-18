@@ -16,6 +16,7 @@ import {
   ViewOffSlashIcon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
+import { PaymentAuthDialog } from "@/components/payment-auth-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -283,6 +284,8 @@ export function PassengerWalletCard({
     }
   }
 
+  const [withdrawAuthOpen, setWithdrawAuthOpen] = React.useState(false);
+
   async function handleExecuteWithdrawal(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = withdrawInvoice.trim();
@@ -290,6 +293,12 @@ export function PassengerWalletCard({
       setWithdrawError("Paste a payment request code from your external wallet.");
       return;
     }
+    setWithdrawAuthOpen(true);
+  }
+
+  async function executeAuthorizedWithdrawal(pin?: string) {
+    const trimmed = withdrawInvoice.trim();
+    if (!trimmed) return;
 
     setWithdrawSubmitting(true);
     setWithdrawError(null);
@@ -301,6 +310,7 @@ export function PassengerWalletCard({
         body: JSON.stringify({
           invoice: trimmed,
           idempotencyKey: withdrawKey,
+          pin,
         }),
       });
       const data = (await res.json()) as WalletApiResponse;
@@ -759,6 +769,14 @@ export function PassengerWalletCard({
           </form>
         </DialogContent>
       </Dialog>
+
+      <PaymentAuthDialog
+        open={withdrawAuthOpen}
+        onOpenChange={setWithdrawAuthOpen}
+        title="Authorize Withdrawal"
+        description="Verify with your Passkey or 6-digit PIN to withdraw funds."
+        onAuthorized={executeAuthorizedWithdrawal}
+      />
     </>
   );
 }

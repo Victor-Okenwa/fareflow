@@ -13,6 +13,7 @@ import {
   QrCodeIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
+import { PaymentAuthDialog } from "@/components/payment-auth-dialog";
 import {
   Accordion,
   AccordionContent,
@@ -215,8 +216,20 @@ export function DriverFuelFlow({
     };
   }, [lookupByCode, scanOpen]);
 
-  async function submitFuelPayment(mode: "managed" | "invoice") {
+  const [pendingAuthMode, setPendingAuthMode] = React.useState<
+    "managed" | "invoice" | null
+  >(null);
+
+  async function submitFuelPayment(
+    mode: "managed" | "invoice",
+    pin?: string,
+    skipAuthPrompt = false
+  ) {
     if (!selectedPump) return;
+    if (!skipAuthPrompt) {
+      setPendingAuthMode(mode);
+      return;
+    }
 
     const requestKey =
       mode === "invoice" && txResult?.status === "failed"
@@ -238,6 +251,7 @@ export function DriverFuelFlow({
           amountDisplay,
           idempotencyKey: requestKey,
           mode,
+          pin,
         }),
       });
       const data = (await res.json()) as {
@@ -580,6 +594,20 @@ export function DriverFuelFlow({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PaymentAuthDialog
+        open={pendingAuthMode !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingAuthMode(null);
+        }}
+        title="Authorize Fuel Payment"
+        description={`Verify with your Passkey or 6-digit PIN to pay ₦${amountDisplay || "0"}.`}
+        onAuthorized={async (pin) => {
+          const modeToRun = pendingAuthMode ?? "managed";
+          setPendingAuthMode(null);
+          await submitFuelPayment(modeToRun, pin, true);
+        }}
+      />
     </div>
   );
 }

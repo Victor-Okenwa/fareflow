@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { verifyPaymentAuthorization } from "@/features/authentication/security";
 import { getApiRoleContext } from "@/features/authentication/session";
 import {
   createPaymentInvoice,
@@ -21,6 +22,7 @@ interface DriverFuelPayBody {
   litresDispensed?: string;
   idempotencyKey?: string;
   mode?: "managed" | "invoice";
+  pin?: string;
 }
 
 export async function GET(request: Request) {
@@ -87,6 +89,14 @@ export async function POST(request: Request) {
       { error: "Payment reference is required." },
       { status: 400 }
     );
+  }
+
+  const authz = await verifyPaymentAuthorization({
+    userId: auth.ctx.user.id,
+    pin: body.pin,
+  });
+  if (!authz.ok) {
+    return Response.json({ error: authz.error }, { status: authz.status });
   }
 
   try {

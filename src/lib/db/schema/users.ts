@@ -17,6 +17,7 @@ export const users = sqliteTable("users", {
   phone: text("phone").unique(),
   email: text("email").unique(),
   passwordHash: text("password_hash"),
+  paymentPinHash: text("payment_pin_hash"),
   avatarUrl: text("avatar_url"),
   activeRole: text("active_role", { enum: USER_ROLES }),
   fiberNodePubkey: text("fiber_node_pubkey"),
@@ -65,6 +66,27 @@ export const sessions = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (table) => [index("sessions_user_id_idx").on(table.userId)]
+);
+
+export const userPasskeys = sqliteTable(
+  "user_passkeys",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    credentialId: text("credential_id").notNull().unique(),
+    publicKey: text("public_key").notNull(),
+    counter: integer("counter").notNull().default(0),
+    transports: text("transports"),
+    deviceName: text("device_name"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("user_passkeys_user_id_idx").on(table.userId)]
 );
 
 export const driverProfiles = sqliteTable("driver_profiles", {

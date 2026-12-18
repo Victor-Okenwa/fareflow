@@ -1,3 +1,4 @@
+import { verifyPaymentAuthorization } from "@/features/authentication/security";
 import { getApiRoleContext } from "@/features/authentication/session";
 import {
   executeWalletWithdrawal,
@@ -12,6 +13,7 @@ interface WalletWithdrawBody {
   invoice?: string;
   idempotencyKey?: string;
   previewOnly?: boolean;
+  pin?: string;
 }
 
 export async function POST(request: Request) {
@@ -73,6 +75,14 @@ export async function POST(request: Request) {
         { error: "Withdrawal request reference is required." },
         { status: 400 }
       );
+    }
+
+    const authz = await verifyPaymentAuthorization({
+      userId: auth.ctx.user.id,
+      pin: body.pin,
+    });
+    if (!authz.ok) {
+      return Response.json({ error: authz.error }, { status: authz.status });
     }
 
     const { transaction, wasDuplicate, error } = await executeWalletWithdrawal({
